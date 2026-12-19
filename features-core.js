@@ -51,6 +51,24 @@
       .reduce((sum, payment) => sum + Math.round((Number(payment.valorPago) || 0) * 100), 0) / 100;
   }
 
+  function transferableOverpayment(payments, amountDue) {
+    if (!Array.isArray(payments) || !Number.isFinite(amountDue) || amountDue < 0) return 0;
+    let remainingDue = Math.round(amountDue * 100);
+    let credit = 0;
+    const orderedPayments = payments
+      .map((payment, index) => ({ payment, index }))
+      .sort((a, b) => (a.payment.dataPagamento || '').localeCompare(b.payment.dataPagamento || '') || a.index - b.index);
+
+    for (const { payment } of orderedPayments) {
+      const amount = Math.max(0, Math.round((Number(payment.valorPago) || 0) * 100));
+      const applied = Math.min(amount, remainingDue);
+      remainingDue -= applied;
+      if (payment.aplicarExcedente === true) credit += amount - applied;
+    }
+
+    return credit / 100;
+  }
+
   function discountWithinLimit(discount, maximum) {
     return Number.isFinite(discount) && Number.isFinite(maximum) && discount >= 0 && discount <= maximum;
   }
@@ -76,8 +94,21 @@
     return Number.isFinite(difference) && difference >= -1 && difference < 0;
   }
 
+  function billingDueDate(month, day) {
+    if (typeof month !== 'string' || !/^\d{4}-\d{2}$/.test(month) || !Number.isInteger(day) || day < 1 || day > 31) return null;
+    const [year, monthNumber] = month.split('-').map(Number);
+    if (monthNumber < 1 || monthNumber > 12) return null;
+    const lastDay = new Date(Date.UTC(year, monthNumber, 0)).getUTCDate();
+    return `${month}-${String(Math.min(day, lastDay)).padStart(2, '0')}`;
+  }
+
+  function isPastDue(today, dueDate) {
+    return validIsoDate(today) && validIsoDate(dueDate) && today > dueDate;
+  }
+
   return {
     CATEGORIES, validIsoDate, occurrenceDate, categoryFor, totalPayments,
-    discountWithinLimit, allocateDiscount, installmentAmounts, paymentWithinTolerance
+    discountWithinLimit, allocateDiscount, installmentAmounts, paymentWithinTolerance,
+    billingDueDate, isPastDue, transferableOverpayment
   };
 });

@@ -1,8 +1,11 @@
-const CACHE_NAME = 'pwa-cache-v7';
+const CACHE_NAME = 'pwa-cache-v9';
 const CACHE_PREFIX = 'pwa-cache-';
 const ASSETS = [
   './',
   './index.html',
+  './app.css',
+  './icons.js',
+  './icons/sprite.svg',
   './manifest.json',
   './enhancements.js',
   './ui-fixes.js',

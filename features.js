@@ -240,7 +240,7 @@
 
   function installStorageCategorySupport() {
     Storage.prototype.setItem = function (key, value) {
-      if (this === window.localStorage && key === DATA_KEY) {
+      if (this === window.localStorage && key === DATA_KEY && !window.backupRestoreInProgress) {
         try {
           const next = JSON.parse(value);
           const previousRaw = originalGetItem.call(this, DATA_KEY);

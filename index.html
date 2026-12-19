@@ -2,17 +2,17 @@
 <html lang="pt-BR">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Gerenciador de Cartão Compartilhado</title>
-    <!-- Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Lucide Icons -->
-    <script src="https://unpkg.com/lucide@latest"></script>
-    <!-- html2canvas para exportar fatura como imagem -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <link rel="stylesheet" href="./app.css">
+    <script src="./icons.js" defer></script>
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
-        body { font-family: 'Inter', sans-serif; overflow-x: hidden; }
+        body {
+            font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+            overflow-x: hidden;
+            background: #f5f3ff;
+            transition: background-color 260ms ease, color 260ms ease;
+        }
 
         /* Variáveis Dinâmicas de Tema (Roxo Padrão) */
         :root {
@@ -32,8 +32,9 @@
         .dynamic-light-bg { background-color: var(--theme-light) !important; }
         .dynamic-banner-grad { background-image: linear-gradient(to bottom right, var(--theme-gradient-from), #0f172a) !important; }
 
-        body.dark-mode { background-color: #0f172a; color: #e2e8f0; }
+        body.dark-mode { background-color: #0b1120; color: #e2e8f0; }
         .dark-mode .bg-white, .dark-mode .bg-slate-50, .dark-mode .bg-slate-100 { background-color: #1e293b !important; }
+        .dark-mode [class~="bg-slate-50/70"] { background-color: #182436 !important; }
         .dark-mode .text-slate-900, .dark-mode .text-slate-800, .dark-mode .text-slate-700,
         .dark-mode .text-slate-600, .dark-mode .text-slate-500 { color: #e2e8f0 !important; }
         .dark-mode .text-slate-400 { color: #94a3b8 !important; }
@@ -42,7 +43,102 @@
         .dark-mode input::placeholder { color: #94a3b8; }
         .dark-mode .hover\:bg-slate-50:hover, .dark-mode .hover\:bg-slate-100:hover { background-color: #334155 !important; }
 
-        /* Correção para evitar corte vertical de fontes no html2canvas com Tailwind CSS */
+        @keyframes soft-rise {
+            from { opacity: 0; transform: translateY(18px) scale(0.985); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+
+        @keyframes modal-enter {
+            from { opacity: 0; transform: translateY(18px) scale(0.97); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+
+        .dashboard-hero {
+            position: relative;
+            isolation: isolate;
+            overflow: hidden;
+            border: 1px solid rgba(255,255,255,.15);
+            background: linear-gradient(118deg, #261044 0%, #54218b 54%, #7c3aed 100%);
+            box-shadow: 0 20px 45px -30px rgba(76,29,149,.8);
+        }
+        .dashboard-hero::after {
+            position: absolute;
+            z-index: -1;
+            top: -8rem;
+            right: -3rem;
+            width: 21rem;
+            height: 21rem;
+            border: 1px solid rgba(255,255,255,.16);
+            border-radius: 50%;
+            box-shadow: 0 0 0 2rem rgba(255,255,255,.035), 0 0 0 4rem rgba(255,255,255,.025);
+            content: "";
+        }
+        #resumoFaturaCards > div {
+            position: relative;
+            overflow: hidden;
+            border: 1px solid #e8e4f0;
+            border-radius: 1.25rem;
+            background: linear-gradient(145deg, #fff, #faf8ff);
+            box-shadow: 0 8px 24px -18px rgba(30, 20, 45, .55);
+            animation: soft-rise 520ms cubic-bezier(.2,.8,.2,1) both;
+            transition: transform 220ms ease, box-shadow 220ms ease;
+        }
+        #resumoFaturaCards > div:nth-child(2) { animation-delay: 80ms; }
+        #resumoFaturaCards > div:nth-child(3) { animation-delay: 160ms; }
+        #resumoFaturaCards > div:hover { transform: translateY(-4px); box-shadow: 0 18px 34px -22px rgba(76,29,149,.5); }
+        #resumoFaturaCards > div::before {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 4px;
+            height: 100%;
+            background: linear-gradient(#a78bfa, #6d28d9);
+            content: "";
+        }
+        #listaDevedoresFatura > div,
+        #listaComprasProprias > div {
+            animation: soft-rise 420ms cubic-bezier(.2,.8,.2,1) both;
+            transition: transform 180ms ease, background-color 180ms ease;
+        }
+        #listaDevedoresFatura > div:hover,
+        #listaComprasProprias > div:hover { transform: translateX(3px); background-color: rgba(248, 250, 252, 0.8); }
+        .dark-mode #listaDevedoresFatura > div:hover,
+        .dark-mode #listaComprasProprias > div:hover { background-color: rgba(51, 65, 85, 0.65); }
+        .dark-mode #resumoFaturaCards > div { border-color: #334155; background: linear-gradient(145deg, #1e293b, #172033); }
+        button:not(:disabled) { transition: transform 180ms ease, box-shadow 180ms ease, background-color 180ms ease, color 180ms ease; }
+        button:not(:disabled):hover { box-shadow: 0 7px 18px -12px rgba(15,23,42,.65); }
+        button:not(:disabled):active { transform: scale(0.96); }
+        button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+            outline: 2px solid var(--theme-primary);
+            outline-offset: 2px;
+        }
+        .fixed.inset-0:not(.hidden) > div { animation: modal-enter 280ms cubic-bezier(.2,.8,.2,1) both; }
+
+        body.reduce-motion *,
+        body.reduce-motion *::before,
+        body.reduce-motion *::after {
+            animation-duration: 0.01ms !important;
+            animation-iteration-count: 1 !important;
+            scroll-behavior: auto !important;
+            transition-duration: 0.01ms !important;
+        }
+        @media (prefers-reduced-motion: reduce) {
+            body:not(.motion-setting-saved) *,
+            body:not(.motion-setting-saved) *::before,
+            body:not(.motion-setting-saved) *::after {
+                animation-duration: 0.01ms !important;
+                animation-iteration-count: 1 !important;
+                scroll-behavior: auto !important;
+                transition-duration: 0.01ms !important;
+            }
+        }
+        @media (max-width: 640px) {
+            .dashboard-hero::after { top: -10rem; right: -12rem; }
+            #resumoFaturaCards > div { min-height: 5.5rem; }
+        }
+        main section:not(.hidden) { animation: soft-rise 520ms cubic-bezier(.2,.8,.2,1) both; }
+
+        /* Mantém a exportação da fatura independente das limitações do layout da tela. */
         #cartaoExtratoExportar, #cartaoExtratoExportar * {
             box-sizing: border-box !important;
             overflow: visible !important;
@@ -57,7 +153,7 @@
 <body class="bg-slate-100 text-slate-800 min-h-screen flex flex-col w-full max-w-[100vw]">
 
     <!-- Header Elegante -->
-    <header class="bg-slate-900 text-white shadow-lg sticky top-0 z-40 w-full">
+    <header class="bg-gradient-to-r from-slate-950 via-purple-950 to-slate-900 text-white shadow-xl sticky top-0 z-40 w-full">
         <div class="max-w-6xl mx-auto px-3 sm:px-4 py-3 flex justify-between items-center gap-2">
             <div class="flex items-center gap-2.5 min-w-0">
                 <div class="dynamic-bg p-2 rounded-xl shadow-md transition-colors shrink-0">
@@ -111,6 +207,19 @@
 
         <!-- ABA 1: FATURAS & DEVEDORES -->
         <section id="tabFaturas" class="space-y-4 sm:space-y-6 w-full">
+            <div class="dashboard-hero rounded-3xl px-5 py-5 sm:px-8 sm:py-7 text-white flex flex-col sm:flex-row sm:items-end sm:justify-between gap-5">
+                <div class="relative z-10 max-w-xl">
+                    <span class="inline-flex items-center gap-2 rounded-full bg-white/10 border border-white/15 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-purple-100">
+                        <span class="h-1.5 w-1.5 rounded-full bg-emerald-300"></span> Visão financeira
+                    </span>
+                    <h2 class="mt-3 text-2xl sm:text-3xl font-extrabold tracking-tight">Sua fatura, sob controle.</h2>
+                    <p class="mt-1.5 text-xs sm:text-sm text-purple-100/80">Acompanhe gastos, pagamentos e saldos em um só lugar.</p>
+                </div>
+                <div class="relative z-10 rounded-2xl border border-white/15 bg-white/10 px-4 py-3 backdrop-blur-sm min-w-[170px]">
+                    <p class="text-[10px] font-semibold uppercase tracking-wider text-purple-100/70">Fatura selecionada</p>
+                    <p id="heroMonthLabel" class="mt-1 text-base font-bold capitalize">Mês atual</p>
+                </div>
+            </div>
             <div class="bg-white p-3 sm:p-4 rounded-2xl shadow-xs border border-slate-200 flex flex-col gap-3 w-full">
                 <div class="flex items-center justify-between gap-2 w-full">
                     <span class="text-xs sm:text-sm font-semibold text-slate-600 shrink-0">Mês Referência:</span>
@@ -218,6 +327,17 @@
                     <span id="backupStatus" aria-live="polite"></span>
                     <button type="button" id="backupReminderButton" class="hidden dynamic-text font-bold underline" onclick="exportarBackupJson()">Baixar agora</button>
                 </div>
+            </div>
+
+            <div class="bg-white p-3.5 sm:p-4 rounded-2xl border border-slate-200 flex items-center justify-between gap-4">
+                <div>
+                    <h4 class="text-xs font-bold text-slate-800">Animações</h4>
+                    <p class="text-[11px] text-slate-500 mt-0.5">Reduzir movimentos e transições da interface</p>
+                </div>
+                <label class="inline-flex items-center gap-2 shrink-0 cursor-pointer">
+                    <span id="motionSettingLabel" class="text-xs font-semibold text-slate-600">Desativadas</span>
+                    <input type="checkbox" id="reduceMotionToggle" class="h-5 w-5 accent-purple-600" aria-label="Reduzir animações">
+                </label>
             </div>
 
             <form id="formConfigGeral" onsubmit="salvarConfigGeral(event)" class="space-y-3 sm:space-y-4">
@@ -396,6 +516,14 @@
                         <span>Valor Pago:</span>
                         <span id="extratoTotalPago" class="font-semibold text-emerald-400">R$ 0,00</span>
                     </div>
+                    <div class="hidden justify-between text-purple-200" id="extratoCreditoAnteriorRow">
+                        <span>Crédito da fatura anterior:</span>
+                        <span id="extratoCreditoAnterior" class="font-semibold">R$ 0,00</span>
+                    </div>
+                    <div class="hidden justify-between text-purple-200" id="extratoCreditoDisponivelRow">
+                        <span>Crédito para próximas faturas:</span>
+                        <span id="extratoCreditoDisponivel" class="font-semibold">R$ 0,00</span>
+                    </div>
                     <div class="flex justify-between text-sm sm:text-base font-extrabold text-white pt-2 border-t border-slate-800">
                         <span>Total Pendente:</span>
                         <span id="extratoTotalPendente" class="dynamic-text-sec">R$ 0,00</span>
@@ -434,6 +562,13 @@
                     <label id="pagValorLabel" class="block text-xs font-bold text-slate-600 uppercase mb-1">Valor deste pagamento (R$)</label>
                     <input type="number" step="0.01" min="0.01" id="pagValor" required class="dynamic-ring w-full border border-slate-300 rounded-xl p-2.5 text-xs sm:text-sm focus:ring-2 outline-none bg-slate-50 font-medium">
                 </div>
+                <label class="flex items-start gap-2 rounded-xl border border-purple-200 bg-purple-50/70 p-3 cursor-pointer">
+                    <input type="checkbox" id="pagAplicarExcedente" class="mt-0.5 h-4 w-4 accent-purple-600 shrink-0">
+                    <span>
+                        <span class="block text-xs font-bold text-purple-950">Levar o excedente para a próxima fatura</span>
+                        <span class="block text-[11px] text-purple-800/80 mt-0.5">Desmarcado: o valor pago a mais não vira crédito.</span>
+                    </span>
+                </label>
                 <div>
                     <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Data do Pagamento</label>
                     <input type="date" id="pagData" required class="dynamic-ring w-full border border-slate-300 rounded-xl p-2.5 text-xs sm:text-sm focus:ring-2 outline-none bg-slate-50 font-medium">
@@ -480,7 +615,7 @@
                 <i data-lucide="user-x" class="w-6 h-6"></i>
             </div>
             <h3 class="text-base font-bold text-slate-800">Excluir Devedor</h3>
-            <p class="text-xs text-slate-500">Tem certeza que deseja remover esta pessoa e todas as compras associadas?</p>
+            <p class="text-xs text-slate-500">Tem certeza que deseja remover esta pessoa, compras, pagamentos e recorrências associados?</p>
             <div class="flex gap-2 pt-2">
                 <button type="button" onclick="confirmarExclusaoPessoa()" class="flex-1 bg-rose-600 hover:bg-rose-700 text-white font-semibold py-2.5 rounded-xl transition text-xs sm:text-sm shadow-sm">Sim, Excluir</button>
                 <button type="button" onclick="fecharModalExclusaoPessoa()" class="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-600 font-semibold py-2.5 rounded-xl transition text-xs sm:text-sm">Cancelar</button>
@@ -529,6 +664,7 @@
         const RECURRING_STORAGE_KEY = 'cartao_recorrencias';
         const BACKUP_SCHEDULE_KEY = 'cartao_backup_schedule';
         const BACKUP_NEXT_DATE_KEY = 'cartao_backup_next_date';
+        const MOTION_SETTING_KEY = 'cartao_motion';
 
         function mostrarMensagem(texto, titulo = 'Aviso', callback = null) {
             document.getElementById('msgCustomTitulo').textContent = titulo;
@@ -593,6 +729,20 @@
             localStorage.setItem('cartao_theme', dark ? 'dark' : 'light');
             atualizarRotuloTema();
         });
+        const reduceMotionToggle = document.getElementById('reduceMotionToggle');
+        const motionSettingLabel = document.getElementById('motionSettingLabel');
+        function setReducedMotion(reduced, persist = true) {
+            document.body.classList.toggle('reduce-motion', reduced);
+            document.body.classList.toggle('motion-setting-saved', persist);
+            reduceMotionToggle.checked = reduced;
+            motionSettingLabel.textContent = reduced ? 'Reduzidas' : 'Normais';
+            reduceMotionToggle.setAttribute('aria-checked', String(reduced));
+            if (persist) localStorage.setItem(MOTION_SETTING_KEY, reduced ? 'reduced' : 'full');
+        }
+        const savedMotionSetting = localStorage.getItem(MOTION_SETTING_KEY);
+        const systemPrefersReducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || false;
+        setReducedMotion(savedMotionSetting ? savedMotionSetting === 'reduced' : systemPrefersReducedMotion, Boolean(savedMotionSetting));
+        reduceMotionToggle.addEventListener('change', () => setReducedMotion(reduceMotionToggle.checked));
 
         const hoje = new Date();
         const mesAtualStr = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, '0')}`;
@@ -720,6 +870,7 @@
             }
             if (backup.pagamentos.some(payment => !payment || typeof payment !== 'object' ||
                 payment.pessoaId == null || !Number.isFinite(Number(payment.valorPago)) || Number(payment.valorPago) < 0 ||
+                (payment.aplicarExcedente !== undefined && typeof payment.aplicarExcedente !== 'boolean') ||
                 (payment.mesAno && !/^\d{4}-\d{2}$/.test(payment.mesAno)) ||
                 (payment.dataPagamento && !window.FaturaCore.validIsoDate(payment.dataPagamento)))) {
                 throw new Error('O backup contém um pagamento inválido.');
@@ -766,10 +917,27 @@
                     return;
                 }
                 const validated = validarBackupImportado(parsed);
+                const dadosAnteriores = localStorage.getItem('cartao_dados');
+                const recorrenciasAnteriores = localStorage.getItem(RECURRING_STORAGE_KEY);
+                window.backupRestoreInProgress = true;
+                try {
+                    localStorage.setItem('cartao_dados', JSON.stringify(validated.data));
+                    localStorage.setItem(RECURRING_STORAGE_KEY, JSON.stringify(validated.recurring));
+                } catch (error) {
+                    try {
+                        if (dadosAnteriores === null) localStorage.removeItem('cartao_dados');
+                        else localStorage.setItem('cartao_dados', dadosAnteriores);
+                        if (recorrenciasAnteriores === null) localStorage.removeItem(RECURRING_STORAGE_KEY);
+                        else localStorage.setItem(RECURRING_STORAGE_KEY, recorrenciasAnteriores);
+                    } catch (rollbackError) {
+                        console.error('Não foi possível reverter uma restauração incompleta.', rollbackError);
+                    }
+                    throw error;
+                } finally {
+                    window.backupRestoreInProgress = false;
+                }
                 dados = validated.data;
                 window.dados = dados;
-                localStorage.setItem('cartao_dados', JSON.stringify(dados));
-                localStorage.setItem(RECURRING_STORAGE_KEY, JSON.stringify(validated.recurring));
                 mostrarMensagem('Backup validado e restaurado. O aplicativo será atualizado.', 'Backup restaurado', () => location.reload());
             } catch (error) {
                 const isDecryptError = error?.name === 'OperationError';
@@ -950,10 +1118,61 @@
 
         function confirmarExclusaoPessoa() {
             const id = document.getElementById('delPessoaId').value;
-            dados.pessoas = dados.pessoas.filter(x => String(x.id) !== String(id));
-            dados.compras = dados.compras.filter(x => String(x.pessoaId) !== String(id));
-            salvarDados();
+            let recorrencias;
+            try {
+                recorrencias = JSON.parse(localStorage.getItem(RECURRING_STORAGE_KEY) || '[]');
+            } catch (error) {
+                console.error('Não foi possível ler as recorrências antes de excluir a pessoa.', error);
+                mostrarMensagem('As recorrências estão inválidas. Exporte um backup e corrija os dados antes de excluir esta pessoa.', 'Falha ao excluir');
+                return;
+            }
+            if (!Array.isArray(recorrencias)) {
+                mostrarMensagem('A lista de recorrências está inválida. A pessoa não foi excluída.', 'Falha ao excluir');
+                return;
+            }
+
+            const comprasRemovidas = new Set(
+                dados.compras.filter(compra => String(compra.pessoaId) === String(id)).map(compra => String(compra.id))
+            );
+            const proximosDados = {
+                ...dados,
+                pessoas: dados.pessoas.filter(pessoa => String(pessoa.id) !== String(id)),
+                compras: dados.compras.filter(compra => String(compra.pessoaId) !== String(id)),
+                pagamentos: dados.pagamentos.filter(pagamento => String(pagamento.pessoaId) !== String(id)),
+                antecipacoes: dados.antecipacoes.filter(antecipacao => !comprasRemovidas.has(String(antecipacao.compraId)))
+            };
+            const proximasRecorrencias = recorrencias.filter(recorrencia => String(recorrencia.personId) !== String(id));
+            const dadosAnteriores = localStorage.getItem('cartao_dados');
+            const recorrenciasAnteriores = localStorage.getItem(RECURRING_STORAGE_KEY);
+
+            try {
+                localStorage.setItem('cartao_dados', JSON.stringify(proximosDados));
+                localStorage.setItem(RECURRING_STORAGE_KEY, JSON.stringify(proximasRecorrencias));
+            } catch (error) {
+                let rollbackFailed = false;
+                try {
+                    if (dadosAnteriores === null) localStorage.removeItem('cartao_dados');
+                    else localStorage.setItem('cartao_dados', dadosAnteriores);
+                    if (recorrenciasAnteriores === null) localStorage.removeItem(RECURRING_STORAGE_KEY);
+                    else localStorage.setItem(RECURRING_STORAGE_KEY, recorrenciasAnteriores);
+                } catch (rollbackError) {
+                    rollbackFailed = true;
+                    console.error('Não foi possível reverter a exclusão incompleta da pessoa.', rollbackError);
+                }
+                console.error('Não foi possível excluir os dados relacionados à pessoa.', error);
+                mostrarMensagem(
+                    rollbackFailed
+                        ? 'O armazenamento falhou durante a exclusão e pode estar incompleto. Confira um backup antes de continuar.'
+                        : 'Não foi possível salvar a exclusão. Os dados anteriores foram restaurados.',
+                    'Falha ao excluir'
+                );
+                return;
+            }
+
+            dados = proximosDados;
+            window.dados = dados;
             fecharModalExclusaoPessoa();
+            renderizarListaPessoasModal();
             renderizarFaturas();
         }
 
@@ -1242,9 +1461,8 @@
             return `${ano}-${String(mes).padStart(2, '0')}`;
         }
 
-        function obterDataVencimentoFatura(mesAnoStr, diaVencimento) {
-            let [ano, mes] = mesAnoStr.split('-').map(Number);
-            return new Date(ano, mes - 1, diaVencimento);
+        function obterDataVencimentoFaturaIso(mesAnoStr, diaVencimento) {
+            return window.FaturaCore.billingDueDate(mesAnoStr, diaVencimento);
         }
 
         function formatarMoeda(val) {
@@ -1328,7 +1546,7 @@
         function calcularDadosDevedorMes(pId, mesAno) {
             const virada = dados.config.virada;
             const vencimentoDia = dados.config.vencimento;
-            const dataHoje = new Date();
+            const dataHoje = dataIsoLocal();
 
             let totalGastos = 0;
             let comprasDoMes = [];
@@ -1352,14 +1570,16 @@
                 }
             });
 
-            let todasComprasPessoa = dados.compras.filter(c => c.pessoaId === pId);
+            let todasComprasPessoa = dados.compras.filter(c => String(c.pessoaId) === String(pId));
+            const pagamentosPessoa = dados.pagamentos.filter(p => String(p.pessoaId) === String(pId));
             let saldoAcumulado = 0;
 
-            if (todasComprasPessoa.length > 0) {
-                let minMes = todasComprasPessoa.reduce((menor, c) => {
-                    let m = obterMesFaturaDeUmaData(c.data, virada);
-                    return m < menor ? m : menor;
-                }, mesAno);
+            if (todasComprasPessoa.length > 0 || pagamentosPessoa.length > 0) {
+                const mesesComMovimento = [
+                    ...todasComprasPessoa.map(c => obterMesFaturaDeUmaData(c.data, virada)),
+                    ...pagamentosPessoa.map(p => p.mesAno).filter(mes => /^\d{4}-\d{2}$/.test(mes))
+                ];
+                let minMes = mesesComMovimento.reduce((menor, mes) => mes < menor ? mes : menor, mesAno);
 
                 let mesCorrido = minMes;
 
@@ -1374,40 +1594,49 @@
                         }
                     });
 
-                    let pagoMes = window.FaturaCore.totalPayments(dados.pagamentos, pId, mesCorrido);
-                    let dataVencObj = obterDataVencimentoFatura(mesCorrido, vencimentoDia);
+                    const pagamentosDoMes = pagamentosPessoa.filter(p => p.mesAno === mesCorrido);
+                    let pagoMes = window.FaturaCore.totalPayments(pagamentosDoMes, pId, mesCorrido);
+                    let dataVencimentoIso = obterDataVencimentoFaturaIso(mesCorrido, vencimentoDia);
 
-                    let totalDevidoMes = gastoMes + saldoAcumulado;
+                    let saldoAntesDosPagamentos = gastoMes + saldoAcumulado;
+                    let totalDevidoMes = Math.max(0, saldoAntesDosPagamentos);
                     let diferenca = pagoMes - totalDevidoMes;
 
                     if (window.FaturaCore.paymentWithinTolerance(diferenca)) diferenca = 0;
 
-                    if (dataHoje > dataVencObj && diferenca < -0.05) {
-                        saldoAcumulado = Math.abs(diferenca);
-                    } else {
-                        saldoAcumulado = 0;
+                    let dividaRestante = 0;
+                    if (window.FaturaCore.isPastDue(dataHoje, dataVencimentoIso) && diferenca < -0.05) {
+                        dividaRestante = Math.abs(diferenca);
                     }
+                    const creditoRemanescente = Math.max(0, -saldoAntesDosPagamentos);
+                    const creditoGerado = window.FaturaCore.transferableOverpayment(pagamentosDoMes, totalDevidoMes);
+                    saldoAcumulado = dividaRestante - creditoRemanescente - creditoGerado;
 
                     mesCorrido = somarMeses(mesCorrido, 1);
                 }
             }
 
             let pago = window.FaturaCore.totalPayments(dados.pagamentos, pId, mesAno);
-
             let saldoAnterior = saldoAcumulado > 0 ? saldoAcumulado : 0;
-            let totalDevidoComSaldo = totalGastos + saldoAnterior;
+            let creditoAnterior = Math.max(0, -saldoAcumulado);
+            let creditoAplicado = Math.min(creditoAnterior, totalGastos);
+            let creditoDisponivel = creditoAnterior - creditoAplicado;
+            let totalDevidoComSaldo = Math.max(0, totalGastos + saldoAcumulado);
 
-            return { totalGastos, comprasDoMes, saldoAnterior, pago, totalDevidoComSaldo };
+            return { totalGastos, comprasDoMes, saldoAnterior, creditoAnterior, creditoAplicado, creditoDisponivel, pago, totalDevidoComSaldo };
         }
 
         function renderizarFaturas() {
             const mesAno = document.getElementById('filtroMesFatura').value;
             if(!mesAno) return;
+            const [anoMes, numeroMes] = mesAno.split('-').map(Number);
+            document.getElementById('heroMonthLabel').textContent = new Date(anoMes, numeroMes - 1, 1)
+                .toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
 
             let devedoresTotaisMes = {};
             dados.pessoas.filter(p => !p.titular).forEach(p => {
                 let calc = calcularDadosDevedorMes(p.id, mesAno);
-                if (calc.totalGastos > 0 || calc.saldoAnterior > 0 || calc.pago > 0) {
+                if (calc.totalGastos > 0 || calc.saldoAnterior > 0 || calc.pago > 0 || calc.creditoDisponivel > 0) {
                     devedoresTotaisMes[p.id] = { nome: p.nome, ...calc };
                 }
             });
@@ -1424,7 +1653,7 @@
             [
                 ['Total Devedores', somaTotalGastosDevedores, 'text-slate-800'],
                 ['Total Recebido', somaTotalRecebido, 'text-emerald-600'],
-                ['Pendente Geral', somaTotalGastosDevedores - somaTotalRecebido, 'dynamic-text']
+                ['Pendente Geral', Math.max(0, somaTotalGastosDevedores - somaTotalRecebido), 'dynamic-text']
             ].forEach(([label, amount, color]) => {
                 const card = criarElemento('div', 'bg-white p-4 rounded-2xl border border-slate-200 shadow-xs');
                 card.append(
@@ -1450,7 +1679,9 @@
                 if (window.FaturaCore.paymentWithinTolerance(diferenca)) diferenca = 0;
 
                 let badgeStatus;
-                if (d.pago === 0 && d.totalDevidoComSaldo > 0) {
+                if (d.totalDevidoComSaldo === 0 && d.pago === 0 && d.creditoDisponivel > 0) {
+                    badgeStatus = criarElemento('span', 'bg-purple-50 text-purple-700 text-[10px] sm:text-xs px-2 py-0.5 rounded-full font-semibold border border-purple-200/50', 'Crédito disponível');
+                } else if (d.pago === 0 && d.totalDevidoComSaldo > 0) {
                     badgeStatus = criarElemento('span', 'bg-amber-50 text-amber-700 text-[10px] sm:text-xs px-2 py-0.5 rounded-full font-semibold border border-amber-200/50', 'Pendente');
                 } else if (diferenca >= -0.05) {
                     badgeStatus = criarElemento('span', 'bg-emerald-50 text-emerald-700 text-[10px] sm:text-xs px-2 py-0.5 rounded-full font-semibold border border-emerald-200/50', 'Quitado');
@@ -1469,7 +1700,7 @@
                 nameLine.appendChild(chevron);
                 identity.append(
                     nameLine,
-                    criarElemento('p', 'text-[11px] sm:text-xs text-slate-500 mt-0.5 truncate', `Gastos: ${formatarMoeda(d.totalGastos)}${d.saldoAnterior !== 0 ? ` | Anterior: ${formatarMoeda(d.saldoAnterior)}` : ''}`)
+                    criarElemento('p', 'text-[11px] sm:text-xs text-slate-500 mt-0.5 truncate', `Gastos: ${formatarMoeda(d.totalGastos)}${d.saldoAnterior > 0 ? ` | Anterior: ${formatarMoeda(d.saldoAnterior)}` : ''}`)
                 );
                 const right = criarElemento('div', 'flex items-center justify-between sm:justify-end gap-2 w-full sm:w-auto flex-wrap');
                 const amounts = criarElemento('div', 'text-left sm:text-right');
@@ -1477,6 +1708,8 @@
                     criarElemento('p', 'text-xs sm:text-sm font-extrabold text-slate-900', formatarMoeda(d.totalDevidoComSaldo)),
                     criarElemento('p', 'text-[11px] text-emerald-600 font-medium', `Pago: ${formatarMoeda(d.pago)}`)
                 );
+                if (d.creditoAplicado > 0) amounts.appendChild(criarElemento('p', 'text-[11px] text-purple-600 font-medium', `Crédito aplicado: ${formatarMoeda(d.creditoAplicado)}`));
+                if (d.creditoDisponivel > 0) amounts.appendChild(criarElemento('p', 'text-[11px] text-purple-600 font-medium', `Crédito restante: ${formatarMoeda(d.creditoDisponivel)}`));
                 const actions = criarElemento('div', 'flex items-center gap-1.5');
                 const share = criarElemento('button', 'bg-slate-100 hover:bg-slate-200 text-slate-700 p-2 rounded-xl text-xs font-bold flex items-center transition');
                 share.type = 'button';
@@ -1556,6 +1789,20 @@
             } else {
                 saldoRow.style.display = 'none';
             }
+            const creditRow = document.getElementById('extratoCreditoAnteriorRow');
+            if (res.creditoAplicado > 0) {
+                creditRow.style.display = 'flex';
+                document.getElementById('extratoCreditoAnterior').textContent = formatarMoeda(res.creditoAplicado);
+            } else {
+                creditRow.style.display = 'none';
+            }
+            const availableCreditRow = document.getElementById('extratoCreditoDisponivelRow');
+            if (res.creditoDisponivel > 0) {
+                availableCreditRow.style.display = 'flex';
+                document.getElementById('extratoCreditoDisponivel').textContent = formatarMoeda(res.creditoDisponivel);
+            } else {
+                availableCreditRow.style.display = 'none';
+            }
 
             const listaEl = document.getElementById('extratoItensLista');
             listaEl.replaceChildren();
@@ -1581,68 +1828,97 @@
         }
 
         async function compartilharFaturaComoImagem() {
-            const elemento = document.getElementById('cartaoExtratoExportar');
-            const listaEl = document.getElementById('extratoItensLista');
             const btn = document.getElementById('btnCompartilharImg');
             const nome = document.getElementById('extratoPessoaNome').textContent.trim();
             const mes = document.getElementById('extratoMesAnoLabel').textContent.trim();
-
             btn.textContent = 'Preparando...';
             btn.disabled = true;
 
-            // Remove totalmente qualquer limitador de altura ou rolagem no DOM original para renderizar livremente
-            const maxHeightAntiga = listaEl.style.maxHeight;
-            const overflowAntigo = listaEl.style.overflowY;
-            const overflowContainerAntigo = elemento.style.overflow;
-
-            listaEl.style.maxHeight = 'none';
-            listaEl.style.overflowY = 'visible';
-            elemento.style.overflow = 'visible';
-
             try {
-                // Cria um clone fora da tela com dimensões fluidas e garante respiro vertical para evitar cortes de texto no html2canvas
-                const clone = elemento.cloneNode(true);
-                clone.style.position = 'fixed';
-                clone.style.left = '-9999px';
-                clone.style.top = '0';
-                clone.style.width = '480px';
-                clone.style.maxWidth = 'none';
-                clone.style.height = 'auto';
-                clone.style.padding = '28px';
-                clone.style.borderRadius = '20px';
-                clone.style.backgroundColor = '#0f172a';
-                clone.style.boxSizing = 'border-box';
+                const items = [...document.getElementById('extratoItensLista').children].map(row => ({
+                    description: row.children[0]?.textContent.trim() || '',
+                    amount: row.children[1]?.textContent.trim() || ''
+                }));
+                const summaries = [
+                    ['Gastos do mês', document.getElementById('extratoTotalGastos').textContent],
+                    ['Saldo anterior', document.getElementById('extratoSaldoAnteriorRow').style.display === 'none' ? null : document.getElementById('extratoSaldoAnterior').textContent],
+                    ['Valor pago', document.getElementById('extratoTotalPago').textContent],
+                    ['Crédito da fatura anterior', document.getElementById('extratoCreditoAnteriorRow').style.display === 'none' ? null : document.getElementById('extratoCreditoAnterior').textContent],
+                    ['Crédito para próximas faturas', document.getElementById('extratoCreditoDisponivelRow').style.display === 'none' ? null : document.getElementById('extratoCreditoDisponivel').textContent],
+                    ['Total pendente', document.getElementById('extratoTotalPendente').textContent]
+                ].filter(([, value]) => value !== null);
+                const canvas = document.createElement('canvas');
+                const width = 480;
+                const left = 28;
+                const right = width - left;
+                const rowHeight = 24;
+                const height = 190 + Math.max(items.length, 1) * rowHeight + summaries.length * 24;
+                canvas.width = width * 2;
+                canvas.height = height * 2;
+                const context = canvas.getContext('2d');
+                context.scale(2, 2);
+                context.fillStyle = '#0f172a';
+                context.fillRect(0, 0, width, height);
+                context.fillStyle = '#c4b5fd';
+                context.font = '700 10px system-ui, sans-serif';
+                context.fillText('FATURAS COMPARTILHADAS', left, 36);
+                context.fillStyle = '#ffffff';
+                context.font = '800 22px system-ui, sans-serif';
+                context.fillText(nome.slice(0, 32), left, 68);
+                context.fillStyle = '#cbd5e1';
+                context.font = '600 13px system-ui, sans-serif';
+                context.fillText(`Fatura ${mes}`, left, 91);
+                context.strokeStyle = '#334155';
+                context.beginPath();
+                context.moveTo(left, 108);
+                context.lineTo(right, 108);
+                context.stroke();
 
-                // Garante que a lista clonada também não tenha restrições
-                const listaClone = clone.querySelector('#extratoItensLista');
-                if (listaClone) {
-                    listaClone.style.maxHeight = 'none';
-                    listaClone.style.overflowY = 'visible';
+                let cursorY = 130;
+                context.font = '12px system-ui, sans-serif';
+                if (!items.length) {
+                    context.fillStyle = '#94a3b8';
+                    context.fillText('Nenhuma compra lançada nesta fatura.', left, cursorY);
+                    cursorY += rowHeight;
+                } else {
+                    for (const item of items) {
+                        const description = item.description.length > 42 ? `${item.description.slice(0, 39)}...` : item.description;
+                        context.fillStyle = '#cbd5e1';
+                        context.fillText(description, left, cursorY);
+                        context.fillStyle = '#ffffff';
+                        context.textAlign = 'right';
+                        context.font = '700 12px system-ui, sans-serif';
+                        context.fillText(item.amount, right, cursorY);
+                        context.textAlign = 'left';
+                        context.font = '12px system-ui, sans-serif';
+                        context.strokeStyle = 'rgba(51, 65, 85, .65)';
+                        context.beginPath();
+                        context.moveTo(left, cursorY + 9);
+                        context.lineTo(right, cursorY + 9);
+                        context.stroke();
+                        cursorY += rowHeight;
+                    }
                 }
 
-                // Aplica espaçamento seguro e linha alta em todos os textos para evitar corte de fontes
-                clone.querySelectorAll('p, h4, span, div').forEach(el => {
-                    el.style.lineHeight = '1.5';
+                cursorY += 8;
+                context.strokeStyle = '#334155';
+                context.beginPath();
+                context.moveTo(left, cursorY);
+                context.lineTo(right, cursorY);
+                context.stroke();
+                cursorY += 23;
+                summaries.forEach(([label, value]) => {
+                    const isTotal = label === 'Total pendente';
+                    context.fillStyle = isTotal ? '#ffffff' : '#cbd5e1';
+                    context.font = `${isTotal ? '800' : '500'} ${isTotal ? '14px' : '12px'} system-ui, sans-serif`;
+                    context.fillText(label, left, cursorY);
+                    context.textAlign = 'right';
+                    context.fillText(value, right, cursorY);
+                    context.textAlign = 'left';
+                    cursorY += 24;
                 });
-
-                document.body.appendChild(clone);
-
-                const canvas = await html2canvas(clone, {
-                    scale: 2.5,
-                    backgroundColor: '#0f172a',
-                    useCORS: true,
-                    logging: false,
-                    windowWidth: 1000
-                });
-
-                document.body.removeChild(clone);
-
-                // Restaura os estilos originais
-                listaEl.style.maxHeight = maxHeightAntiga;
-                listaEl.style.overflowY = overflowAntigo;
-                elemento.style.overflow = overflowContainerAntigo;
-
                 const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+                if (!blob) throw new Error('O navegador não conseguiu gerar a imagem da fatura.');
                 const nomeArquivo = `fatura_${nome.replace(/\s+/g, '_')}_${mes}.png`;
                 const file = new File([blob], nomeArquivo, { type: 'image/png' });
 
@@ -1662,10 +1938,8 @@
                     mostrarMensagem('A imagem da fatura foi baixada no seu dispositivo!', 'Imagem Salva');
                 }
             } catch (err) {
-                listaEl.style.maxHeight = maxHeightAntiga;
-                listaEl.style.overflowY = overflowAntigo;
-                elemento.style.overflow = overflowContainerAntigo;
                 if (err && err.name !== 'AbortError') {
+                    console.error('Não foi possível gerar ou compartilhar a imagem da fatura.', err);
                     mostrarMensagem('Não foi possível gerar ou compartilhar a imagem da fatura.', 'Erro');
                 }
             } finally {
@@ -1818,7 +2092,7 @@
                 row.className = 'flex items-center justify-between gap-2 rounded-lg bg-slate-50 px-2.5 py-2 text-xs';
                 const detail = document.createElement('span');
                 detail.className = 'text-slate-600';
-                detail.textContent = `${pagamento.dataPagamento || 'Sem data'} — ${formatarMoeda(Number(pagamento.valorPago) || 0)}`;
+                detail.textContent = `${pagamento.dataPagamento || 'Sem data'} — ${formatarMoeda(Number(pagamento.valorPago) || 0)}${pagamento.aplicarExcedente ? ' · excedente vai para próxima fatura' : ''}`;
                 const actions = document.createElement('div');
                 actions.className = 'flex gap-2 shrink-0';
                 const edit = document.createElement('button');
@@ -1847,6 +2121,7 @@
             document.getElementById('pagamentoId').value = '';
             document.getElementById('pagValor').value = restante > 0 ? restante.toFixed(2) : '';
             document.getElementById('pagData').value = dataIsoLocal();
+            document.getElementById('pagAplicarExcedente').checked = false;
             document.getElementById('pagValorLabel').textContent = 'Valor deste pagamento (R$)';
             document.getElementById('btnSalvarPagamento').textContent = 'Adicionar pagamento';
         }
@@ -1857,6 +2132,7 @@
             document.getElementById('pagamentoId').value = pagamento.id;
             document.getElementById('pagValor').value = Number(pagamento.valorPago).toFixed(2);
             document.getElementById('pagData').value = pagamento.dataPagamento || dataIsoLocal();
+            document.getElementById('pagAplicarExcedente').checked = pagamento.aplicarExcedente === true;
             document.getElementById('pagValorLabel').textContent = 'Editar valor do pagamento (R$)';
             document.getElementById('btnSalvarPagamento').textContent = 'Salvar edição';
         }
@@ -1885,17 +2161,19 @@
             const mesAno = document.getElementById('pagMesAno').value;
             const valorPago = parseFloat(document.getElementById('pagValor').value) || 0;
             const dataPagamento = document.getElementById('pagData').value;
+            const aplicarExcedente = document.getElementById('pagAplicarExcedente').checked;
             const pagamentoId = document.getElementById('pagamentoId').value;
             if (pagamentoId) {
                 const pagamento = dados.pagamentos.find(p => p.id === pagamentoId);
-                if (pagamento) Object.assign(pagamento, { valorPago, dataPagamento });
+                if (pagamento) Object.assign(pagamento, { valorPago, dataPagamento, aplicarExcedente });
             } else {
                 dados.pagamentos.push({
                     id: `pagamento-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
                     pessoaId,
                     mesAno,
                     valorPago,
-                    dataPagamento
+                    dataPagamento,
+                    aplicarExcedente
                 });
             }
 

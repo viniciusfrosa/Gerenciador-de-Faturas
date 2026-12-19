@@ -2,7 +2,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
   CATEGORIES, allocateDiscount, categoryFor, discountWithinLimit, installmentAmounts,
-  occurrenceDate, paymentWithinTolerance, totalPayments, validIsoDate
+  billingDueDate, isPastDue, occurrenceDate, paymentWithinTolerance, totalPayments,
+  transferableOverpayment, validIsoDate
 } = require('../features-core.js');
 
 test('provides the supported expense categories and safe fallback', () => {
@@ -62,4 +63,35 @@ test('keeps the intentional one-real payment tolerance', () => {
   assert.equal(paymentWithinTolerance(-0.5), true);
   assert.equal(paymentWithinTolerance(-1.01), false);
   assert.equal(paymentWithinTolerance(0), false);
+});
+
+test('clamps billing due dates to the last day of short months', () => {
+  assert.equal(billingDueDate('2025-02', 31), '2025-02-28');
+  assert.equal(billingDueDate('2024-02', 31), '2024-02-29');
+  assert.equal(billingDueDate('2025-03', 31), '2025-03-31');
+});
+
+test('considers a bill overdue only after its due date', () => {
+  assert.equal(isPastDue('2025-02-28', '2025-02-28'), false);
+  assert.equal(isPastDue('2025-03-01', '2025-02-28'), true);
+});
+
+test('carries forward only opted-in payment amounts that exceed the invoice balance', () => {
+  assert.equal(transferableOverpayment([
+    { valorPago: 300, aplicarExcedente: true },
+    { valorPago: 150, aplicarExcedente: true }
+  ], 400), 50);
+  assert.equal(transferableOverpayment([
+    { valorPago: 300 },
+    { valorPago: 150, aplicarExcedente: true }
+  ], 400), 50);
+  assert.equal(transferableOverpayment([{ valorPago: 500 }], 400), 0);
+  assert.equal(transferableOverpayment([{ valorPago: 300, aplicarExcedente: true }], 400), 0);
+});
+
+test('allocates the invoice balance in payment-date order', () => {
+  assert.equal(transferableOverpayment([
+    { valorPago: 100, aplicarExcedente: false, dataPagamento: '2025-02-10' },
+    { valorPago: 500, aplicarExcedente: true, dataPagamento: '2025-02-01' }
+  ], 400), 100);
 });
