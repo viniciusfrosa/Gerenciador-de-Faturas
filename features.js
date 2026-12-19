@@ -12,6 +12,9 @@
   let activeFilters = { personId: '', category: '' };
 
   const getData = () => {
+    if (window.dados && typeof window.dados === 'object') {
+      return window.dados;
+    }
     try {
       const value = JSON.parse(originalGetItem.call(window.localStorage, DATA_KEY) || '{}');
       return value && typeof value === 'object' ? value : {};
@@ -226,7 +229,8 @@
     const personId = document.getElementById('recurringPerson').value;
     const startDate = document.getElementById('recurringStartDate').value;
     const endDate = document.getElementById('recurringEndDate').value;
-    if (!description || !Number.isFinite(amount) || amount <= 0 || !CORE.validIsoDate(startDate) || (endDate && (!CORE.validIsoDate(endDate) || endDate < startDate))) {
+    const personExists = (getData().pessoas || []).some((person) => String(person.id) === String(personId));
+    if (!description || !personExists || !Number.isFinite(amount) || amount <= 0 || !CORE.validIsoDate(startDate) || (endDate && (!CORE.validIsoDate(endDate) || endDate < startDate))) {
       window.mostrarMensagem?.('Confira a descrição, o valor e o período da recorrência.', 'Dados inválidos');
       return;
     }
@@ -262,9 +266,36 @@
     return offset >= 0 && offset < Math.max(1, Number(purchase.parcelas) || 1);
   }
 
+  function refreshPersonControls(data) {
+    const personSelect = document.getElementById('filtroPessoaCategoria');
+    if (!personSelect) return;
+    const selected = personSelect.value;
+    personSelect.replaceChildren(new Option('Todas as pessoas', ''));
+    for (const person of data.pessoas || []) {
+      personSelect.appendChild(new Option(person.nome || 'Pessoa', String(person.id)));
+    }
+    personSelect.value = selected;
+  }
+
+  function refreshRecurringPeople(data) {
+    const personSelect = document.getElementById('recurringPerson');
+    if (!personSelect) return;
+    const selected = personSelect.value;
+    personSelect.replaceChildren();
+    for (const person of data.pessoas || []) {
+      const label = `${person.nome || 'Pessoa'}${person.titular ? ' (titular)' : ''}`;
+      personSelect.appendChild(new Option(label, String(person.id)));
+    }
+    if ([...(personSelect.options)].some((option) => option.value === selected)) {
+      personSelect.value = selected;
+    }
+  }
+
   function applyFilters() {
     const month = document.getElementById('filtroMesFatura')?.value || '';
     const data = getData();
+    refreshPersonControls(data);
+    refreshRecurringPeople(data);
     const root = document.getElementById('listaDevedoresFatura');
     if (root) {
       for (const row of root.children) {
@@ -318,8 +349,8 @@
           const selectedCategory = pendingCategory || document.getElementById('categoriaCompra')?.value || 'Outros';
           for (const purchase of next.compras || []) {
             const old = oldPurchases.get(String(purchase.id));
-            if (!old || !purchase.categoria || pendingCategory !== null) purchase.categoria = CORE.categoryFor(selectedCategory);
-            else purchase.categoria = CORE.categoryFor(purchase.categoria);
+            if (!old) purchase.categoria = CORE.categoryFor(selectedCategory);
+            else if (!purchase.categoria) purchase.categoria = CORE.categoryFor(purchase.categoria);
           }
           pendingCategory = null;
           value = JSON.stringify(next);

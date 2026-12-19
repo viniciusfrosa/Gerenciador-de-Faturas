@@ -1,4 +1,4 @@
-const CACHE_NAME = 'pwa-cache-v5';
+const CACHE_NAME = 'pwa-cache-v6';
 const CACHE_PREFIX = 'pwa-cache-';
 const ASSETS = [
   './',
@@ -6,6 +6,8 @@ const ASSETS = [
   './manifest.json',
   './enhancements.js',
   './ui-fixes.js',
+  './features-core.js',
+  './features.js',
   './sw.js',
   './icons/icon-192.png',
   './icons/icon-512.png',
@@ -47,7 +49,9 @@ async function injectEnhancements(response) {
   let transformed = html;
   const scripts = [
     ['src="./enhancements.js"', '<script src="./enhancements.js"></script>\n'],
-    ['src="./ui-fixes.js"', '<script src="./ui-fixes.js"></script>\n']
+    ['src="./ui-fixes.js"', '<script src="./ui-fixes.js"></script>\n'],
+    ['src="./features-core.js"', '<script src="./features-core.js"></script>\n'],
+    ['src="./features.js"', '<script src="./features.js"></script>\n']
   ];
 
   for (const [marker, script] of scripts) {
