@@ -9,7 +9,6 @@
   const originalGetItem = Storage.prototype.getItem;
   const originalSetItem = Storage.prototype.setItem;
   let pendingCategory = null;
-  let activeFilters = { personId: '', category: '' };
 
   const getData = () => {
     if (window.dados && typeof window.dados === 'object') {
@@ -106,31 +105,6 @@
     }
     group.append(label, select);
     if (description?.parentElement) description.parentElement.insertAdjacentElement('afterend', group);
-  }
-
-  function addFilterControls() {
-    const section = document.getElementById('tabFaturas');
-    const summary = document.getElementById('resumoFaturaCards');
-    if (!section || !summary || document.getElementById('faturaFilters')) return;
-
-    const wrapper = createElement('div', 'bg-white p-3 rounded-2xl border border-slate-200 grid grid-cols-1 sm:grid-cols-2 gap-2');
-    wrapper.id = 'faturaFilters';
-    const person = createElement('select', 'dynamic-ring w-full border border-slate-300 rounded-xl px-3 py-2 text-xs sm:text-sm bg-slate-50');
-    person.id = 'filtroPessoaCategoria';
-    person.appendChild(new Option('Todas as pessoas', ''));
-    for (const item of getData().pessoas || []) {
-      const option = createElement('option', '', item.nome || 'Pessoa');
-      option.value = String(item.id);
-      person.appendChild(option);
-    }
-    const category = createElement('select', 'dynamic-ring w-full border border-slate-300 rounded-xl px-3 py-2 text-xs sm:text-sm bg-slate-50');
-    category.id = 'filtroCategoria';
-    category.appendChild(new Option('Todas as categorias', ''));
-    for (const item of CORE.CATEGORIES) category.appendChild(new Option(item, item));
-    person.addEventListener('change', () => { activeFilters.personId = person.value; applyFilters(); });
-    category.addEventListener('change', () => { activeFilters.category = category.value; applyFilters(); });
-    wrapper.append(person, category);
-    section.insertBefore(wrapper, summary);
   }
 
   function addRecurringPanel() {
@@ -252,31 +226,6 @@
     window.location.reload();
   }
 
-  function purchaseMatchesMonth(purchase, personId, month, category) {
-    if (String(purchase.pessoaId) !== String(personId)) return false;
-    if (category && CORE.categoryFor(purchase.categoria) !== category) return false;
-    const cutoff = Number(getData().config?.virada) || 10;
-    const date = new Date(`${purchase.data}T00:00:00`);
-    if (!Number.isFinite(date.getTime())) return false;
-    let firstMonth = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
-    if (date.getDate() >= cutoff) firstMonth = CORE.occurrenceDate(`${firstMonth}-01`, 'monthly', 1).slice(0, 7);
-    const [firstYear, firstMonthNumber] = firstMonth.split('-').map(Number);
-    const [targetYear, targetMonth] = month.split('-').map(Number);
-    const offset = (targetYear - firstYear) * 12 + targetMonth - firstMonthNumber;
-    return offset >= 0 && offset < Math.max(1, Number(purchase.parcelas) || 1);
-  }
-
-  function refreshPersonControls(data) {
-    const personSelect = document.getElementById('filtroPessoaCategoria');
-    if (!personSelect) return;
-    const selected = personSelect.value;
-    personSelect.replaceChildren(new Option('Todas as pessoas', ''));
-    for (const person of data.pessoas || []) {
-      personSelect.appendChild(new Option(person.nome || 'Pessoa', String(person.id)));
-    }
-    personSelect.value = selected;
-  }
-
   function refreshRecurringPeople(data) {
     const personSelect = document.getElementById('recurringPerson');
     if (!personSelect) return;
@@ -288,38 +237,6 @@
     }
     if ([...(personSelect.options)].some((option) => option.value === selected)) {
       personSelect.value = selected;
-    }
-  }
-
-  function applyFilters() {
-    const month = document.getElementById('filtroMesFatura')?.value || '';
-    const data = getData();
-    refreshPersonControls(data);
-    refreshRecurringPeople(data);
-    const root = document.getElementById('listaDevedoresFatura');
-    if (root) {
-      for (const row of root.children) {
-        const details = row.querySelector('[id^="detalhes-"]');
-        if (!details) continue;
-        const personId = details.id.slice('detalhes-'.length);
-        const personMatches = !activeFilters.personId || String(personId) === String(activeFilters.personId);
-        const categoryMatches = !activeFilters.category || (data.compras || []).some((purchase) =>
-          purchaseMatchesMonth(purchase, personId, month, activeFilters.category)
-        );
-        row.hidden = !(personMatches && categoryMatches);
-      }
-    }
-    const personalRoot = document.getElementById('listaComprasProprias');
-    if (personalRoot && activeFilters.category) {
-      const titular = (data.pessoas || []).find((person) => person.titular);
-      const purchases = (data.compras || []).filter((purchase) => titular &&
-        purchaseMatchesMonth(purchase, titular.id, month, activeFilters.category));
-      const descriptions = new Set(purchases.map((purchase) => purchase.descricao));
-      for (const row of personalRoot.children) {
-        row.hidden = ![...descriptions].some((description) => row.textContent.includes(description));
-      }
-    } else if (personalRoot) {
-      for (const row of personalRoot.children) row.hidden = false;
     }
   }
 
@@ -365,8 +282,8 @@
   function install() {
     addCategoryControls('formCompra', 'categoriaCompra', 'Categoria do gasto');
     addCategoryControls('formCompraConjunta', 'categoriaCompraConjunta', 'Categoria do gasto');
-    addFilterControls();
     addRecurringPanel();
+    refreshRecurringPeople(getData());
 
     document.addEventListener('submit', (event) => {
       if (event.target?.id === 'formCompra') pendingCategory = document.getElementById('categoriaCompra')?.value || 'Outros';
@@ -377,7 +294,7 @@
     if (typeof renderOriginal === 'function') {
       window.renderizarFaturas = function (...args) {
         const result = renderOriginal.apply(this, args);
-        applyFilters();
+        refreshRecurringPeople(getData());
         return result;
       };
     }
@@ -385,12 +302,10 @@
     if (typeof ownRenderOriginal === 'function') {
       window.renderizarProprias = function (...args) {
         const result = ownRenderOriginal.apply(this, args);
-        applyFilters();
+        refreshRecurringPeople(getData());
         return result;
       };
     }
-    document.getElementById('filtroMesFatura')?.addEventListener('change', applyFilters);
-    applyFilters();
     renderRecurringList();
   }
 
