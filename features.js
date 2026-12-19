@@ -90,23 +90,6 @@
     return element;
   }
 
-  function appendCategorySelect(form, id, labelText) {
-    if (!form || form.querySelector(`#${id}`)) return;
-    const description = form.querySelector('#compraDesc, #conjuntaDesc');
-    const group = createElement('div');
-    const label = createElement('label', 'block text-xs font-bold text-slate-600 uppercase mb-1', labelText);
-    label.htmlFor = id;
-    const select = createElement('select', 'dynamic-ring w-full border border-slate-300 rounded-xl p-2.5 text-xs sm:text-sm focus:ring-2 outline-none bg-slate-50 font-medium');
-    select.id = id;
-    for (const category of CORE.CATEGORIES) {
-      const option = createElement('option', '', category);
-      option.value = category;
-      select.appendChild(option);
-    }
-    group.append(label, select);
-    if (description?.parentElement) description.parentElement.insertAdjacentElement('afterend', group);
-  }
-
   function addRecurringPanel() {
     const section = document.getElementById('tabFaturas');
     const summary = document.getElementById('resumoFaturaCards');

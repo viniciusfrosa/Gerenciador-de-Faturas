@@ -6,12 +6,16 @@ Aplicação web progressiva (PWA) para acompanhar faturas compartilhadas, compra
 
 - Cadastro de devedores e despesas individuais/conjuntas.
 - Parcelamento, pagamentos e antecipação com desconto.
+- Registro de vários pagamentos parciais por pessoa e fatura.
+- Edição e exclusão de cada pagamento registrado.
 - Gastos do titular separados por fatura.
-- Categorias de gastos e filtro por pessoa/categoria.
+- Categorias para despesas individuais, conjuntas e recorrentes.
 - Recorrências mensais, semanais ou anuais, com período opcional.
 - Exportação de fatura como imagem.
-- Backup e restauração JSON.
-- Instalação como PWA e suporte offline.
+- Backup JSON com recorrências, opção de criptografia por senha e validação na restauração.
+- Lembretes semanais ou mensais para baixar backup.
+- Instalação como PWA, estado online/offline e aviso de atualizações.
+- Alternância entre tema claro e escuro.
 
 ## Usar online
 
@@ -31,9 +35,9 @@ Acesse `http://localhost:8080`.
 
 ## Dados e recorrências
 
-As informações ficam no armazenamento local do navegador (`localStorage`); não são enviadas a um servidor. Faça backups em **Configurações > Backup & Restauração** antes de limpar os dados do navegador ou trocar de dispositivo.
+As informações ficam no armazenamento local do navegador (`localStorage`); não são enviadas a um servidor nem sincronizadas entre dispositivos. Faça backups em **Configurações > Backup & Restauração** antes de limpar os dados do navegador ou trocar de dispositivo. Backups criptografados usam AES-GCM e PBKDF2; a senha não pode ser recuperada.
 
-As recorrências são locais ao navegador/dispositivo. Ao abrir o app, os lançamentos vencidos são gerados uma única vez para cada ocorrência. Para transferi-las, inclua o armazenamento local nas suas rotinas de backup ou recrie as recorrências no outro aparelho.
+As recorrências são locais ao navegador/dispositivo. Ao abrir o app, os lançamentos vencidos são gerados uma única vez para cada ocorrência e incluídos nos arquivos de backup. Os lembretes de backup só aparecem quando o app é aberto; o navegador não pode baixar arquivos enquanto o app estiver fechado.
 
 ## Testes
 

@@ -7,11 +7,9 @@
   const isPlainObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
   const cents = (value) => Number.isFinite(Number(value)) ? Math.round(Number(value) * 100) / 100 : value;
 
-  // The legacy UI interpolates these values into HTML templates and inline
-  // handlers. Remove markup/quote delimiters from persisted and newly entered
-  // text until those renderers can be migrated to textContent/createElement.
+  // Normalize control characters; rendered user content is inserted as text nodes.
   const safeText = (value, maxLength = 500) => typeof value === 'string'
-    ? value.replace(/[<>"'`\\&\u0000-\u001f\u007f]/g, '').trim().slice(0, maxLength)
+    ? value.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, maxLength)
     : '';
   const safeId = (value) => String(value ?? '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 100);
 

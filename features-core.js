@@ -44,5 +44,40 @@
     return CATEGORIES.includes(value) ? value : 'Outros';
   }
 
-  return { CATEGORIES, validIsoDate, occurrenceDate, categoryFor };
+  function totalPayments(payments, personId, month) {
+    if (!Array.isArray(payments)) return 0;
+    return payments
+      .filter((payment) => String(payment.pessoaId) === String(personId) && payment.mesAno === month)
+      .reduce((sum, payment) => sum + Math.round((Number(payment.valorPago) || 0) * 100), 0) / 100;
+  }
+
+  function discountWithinLimit(discount, maximum) {
+    return Number.isFinite(discount) && Number.isFinite(maximum) && discount >= 0 && discount <= maximum;
+  }
+
+  function allocateDiscount(discount, installmentValues) {
+    let remaining = Math.max(0, Math.round(discount * 100));
+    return installmentValues.map((value) => {
+      const applied = Math.min(remaining, Math.max(0, Math.round(value * 100)));
+      remaining -= applied;
+      return applied / 100;
+    });
+  }
+
+  function installmentAmounts(total, count) {
+    if (!Number.isFinite(total) || total < 0 || !Number.isInteger(count) || count < 1) return [];
+    const totalCents = Math.round(total * 100);
+    const baseCents = Math.floor(totalCents / count);
+    const extraCents = totalCents % count;
+    return Array.from({ length: count }, (_, index) => (baseCents + (index < extraCents ? 1 : 0)) / 100);
+  }
+
+  function paymentWithinTolerance(difference) {
+    return Number.isFinite(difference) && difference >= -1 && difference < 0;
+  }
+
+  return {
+    CATEGORIES, validIsoDate, occurrenceDate, categoryFor, totalPayments,
+    discountWithinLimit, allocateDiscount, installmentAmounts, paymentWithinTolerance
+  };
 });

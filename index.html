@@ -32,6 +32,16 @@
         .dynamic-light-bg { background-color: var(--theme-light) !important; }
         .dynamic-banner-grad { background-image: linear-gradient(to bottom right, var(--theme-gradient-from), #0f172a) !important; }
 
+        body.dark-mode { background-color: #0f172a; color: #e2e8f0; }
+        .dark-mode .bg-white, .dark-mode .bg-slate-50, .dark-mode .bg-slate-100 { background-color: #1e293b !important; }
+        .dark-mode .text-slate-900, .dark-mode .text-slate-800, .dark-mode .text-slate-700,
+        .dark-mode .text-slate-600, .dark-mode .text-slate-500 { color: #e2e8f0 !important; }
+        .dark-mode .text-slate-400 { color: #94a3b8 !important; }
+        .dark-mode .border-slate-100, .dark-mode .border-slate-200, .dark-mode .border-slate-300 { border-color: #334155 !important; }
+        .dark-mode input, .dark-mode select, .dark-mode textarea { background-color: #0f172a !important; color: #f1f5f9 !important; border-color: #475569 !important; }
+        .dark-mode input::placeholder { color: #94a3b8; }
+        .dark-mode .hover\:bg-slate-50:hover, .dark-mode .hover\:bg-slate-100:hover { background-color: #334155 !important; }
+
         /* Correção para evitar corte vertical de fontes no html2canvas com Tailwind CSS */
         #cartaoExtratoExportar, #cartaoExtratoExportar * {
             box-sizing: border-box !important;
@@ -61,6 +71,11 @@
 
             <!-- Controles do Topo Direito -->
             <div class="flex items-center gap-2 shrink-0">
+                <span id="connectionStatus" class="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-300" aria-live="polite">
+                    <span class="w-2 h-2 rounded-full bg-emerald-400"></span> Online
+                </span>
+                <button id="installAppButton" type="button" class="hidden bg-slate-800 hover:bg-slate-700 px-2 py-2 rounded-xl border border-slate-700 text-[10px] text-slate-200" aria-label="Instalar aplicativo">Instalar</button>
+                <button id="themeToggle" type="button" class="bg-slate-800 hover:bg-slate-700 px-2 py-2 rounded-xl border border-slate-700 text-[10px] text-slate-200" aria-label="Alternar tema"></button>
                 <div class="hidden sm:flex items-center gap-3 bg-slate-800/80 border border-slate-700/60 px-3 py-1.5 rounded-xl text-xs">
                     <div><span class="text-slate-400">Virada:</span> <span id="lblVirada" class="font-bold dynamic-text-sec">10</span></div>
                     <div><span class="text-slate-400">Venc:</span> <span id="lblVencimento" class="font-bold dynamic-text-sec">17</span></div>
@@ -69,6 +84,10 @@
                     <i data-lucide="settings" class="w-5 h-5"></i>
                 </button>
             </div>
+        </div>
+        <div id="updateNotice" class="hidden bg-amber-100 px-3 py-2 text-center text-xs text-amber-900" role="status">
+            Há uma atualização disponível.
+            <button type="button" id="applyUpdateButton" class="ml-2 font-bold underline">Atualizar agora</button>
         </div>
 
         <!-- Abas de Navegação -->
@@ -81,6 +100,11 @@
             </button>
         </div>
     </header>
+
+    <div id="backupDueBanner" class="hidden bg-amber-100 px-3 py-2 text-center text-xs text-amber-900" role="status">
+        Está na hora de salvar um backup dos seus dados locais.
+        <button type="button" class="ml-2 font-bold underline" onclick="exportarBackupJson()">Baixar backup</button>
+    </div>
 
     <!-- Conteúdo Principal -->
     <main class="max-w-6xl mx-auto px-3 sm:px-4 py-4 sm:py-6 flex-1 w-full space-y-4 sm:space-y-6 box-border">
@@ -172,14 +196,27 @@
                         <p class="text-[11px] text-slate-500">Salve seus dados ou carregue em outro aparelho</p>
                     </div>
                 </div>
-                <div class="grid grid-cols-2 gap-2 pt-1">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
                     <button type="button" onclick="exportarBackupJson()" class="bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 font-semibold py-2 px-2.5 rounded-xl text-xs transition flex items-center justify-center gap-1.5 shadow-xs">
                         <i data-lucide="download" class="w-3.5 h-3.5 text-purple-700"></i> Baixar Backup
                     </button>
-                    <label class="bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 font-semibold py-2 px-2.5 rounded-xl text-xs transition flex items-center justify-center gap-1.5 shadow-xs cursor-pointer text-center">
+                    <button type="button" onclick="exportarBackupCriptografado()" class="bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 font-semibold py-2 px-2.5 rounded-xl text-xs transition flex items-center justify-center gap-1.5 shadow-xs">
+                        <i data-lucide="lock-keyhole" class="w-3.5 h-3.5 text-purple-700"></i> Backup com senha
+                    </button>
+                    <label class="bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 font-semibold py-2 px-2.5 rounded-xl text-xs transition flex items-center justify-center gap-1.5 shadow-xs cursor-pointer text-center sm:col-span-2">
                         <i data-lucide="upload" class="w-3.5 h-3.5 text-purple-700"></i> Restaurar
                         <input type="file" id="inputArquivoBackup" accept=".json" onchange="importarBackupJson(event)" class="hidden">
                     </label>
+                </div>
+                <div class="flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
+                    <label for="backupAgendado" class="font-semibold">Lembrete de backup:</label>
+                    <select id="backupAgendado" class="border border-slate-300 rounded-lg px-2 py-1 bg-white">
+                        <option value="off">Desativado</option>
+                        <option value="monthly">Mensal</option>
+                        <option value="weekly">Semanal</option>
+                    </select>
+                    <span id="backupStatus" aria-live="polite"></span>
+                    <button type="button" id="backupReminderButton" class="hidden dynamic-text font-bold underline" onclick="exportarBackupJson()">Baixar agora</button>
                 </div>
             </div>
 
@@ -385,16 +422,24 @@
             <form id="formPagamento" onsubmit="salvarPagamento(event)" class="space-y-3">
                 <input type="hidden" id="pagPessoaId">
                 <input type="hidden" id="pagMesAno">
+                <input type="hidden" id="pagamentoId">
                 <div>
-                    <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Valor Pago (R$)</label>
-                    <input type="number" step="0.01" id="pagValor" required class="dynamic-ring w-full border border-slate-300 rounded-xl p-2.5 text-xs sm:text-sm focus:ring-2 outline-none bg-slate-50 font-medium">
+                    <div class="flex justify-between items-center mb-2">
+                        <h4 class="text-xs font-bold text-slate-600 uppercase">Pagamentos registrados</h4>
+                        <button type="button" onclick="prepararNovoPagamento()" class="dynamic-text text-xs font-bold">+ Adicionar pagamento</button>
+                    </div>
+                    <div id="listaPagamentos" class="space-y-2 max-h-36 overflow-y-auto"></div>
+                </div>
+                <div>
+                    <label id="pagValorLabel" class="block text-xs font-bold text-slate-600 uppercase mb-1">Valor deste pagamento (R$)</label>
+                    <input type="number" step="0.01" min="0.01" id="pagValor" required class="dynamic-ring w-full border border-slate-300 rounded-xl p-2.5 text-xs sm:text-sm focus:ring-2 outline-none bg-slate-50 font-medium">
                 </div>
                 <div>
                     <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Data do Pagamento</label>
                     <input type="date" id="pagData" required class="dynamic-ring w-full border border-slate-300 rounded-xl p-2.5 text-xs sm:text-sm focus:ring-2 outline-none bg-slate-50 font-medium">
                 </div>
                 <div class="flex gap-2 pt-2">
-                    <button type="submit" class="dynamic-bg flex-1 text-white font-semibold py-2.5 rounded-xl transition text-xs sm:text-sm">Confirmar</button>
+                    <button type="submit" id="btnSalvarPagamento" class="dynamic-bg flex-1 text-white font-semibold py-2.5 rounded-xl transition text-xs sm:text-sm">Adicionar pagamento</button>
                     <button type="button" onclick="fecharModalPagamento()" class="bg-slate-100 hover:bg-slate-200 text-slate-600 font-semibold px-4 py-2.5 rounded-xl transition text-xs sm:text-sm">Cancelar</button>
                 </div>
             </form>
@@ -481,6 +526,9 @@
     <!-- Script Principal -->
     <script>
         let callbackMensagemCustom = null;
+        const RECURRING_STORAGE_KEY = 'cartao_recorrencias';
+        const BACKUP_SCHEDULE_KEY = 'cartao_backup_schedule';
+        const BACKUP_NEXT_DATE_KEY = 'cartao_backup_next_date';
 
         function mostrarMensagem(texto, titulo = 'Aviso', callback = null) {
             document.getElementById('msgCustomTitulo').textContent = titulo;
@@ -489,7 +537,7 @@
             const modal = document.getElementById('modalMensagemCustom');
             modal.classList.remove('hidden');
             modal.classList.add('flex');
-            lucide.createIcons();
+            window.lucide?.createIcons?.();
         }
 
         function fecharMensagemCustom() {
@@ -512,6 +560,10 @@
             pagamentos: [],
             antecipacoes: []
         };
+        dados.pagamentos = Array.isArray(dados.pagamentos) ? dados.pagamentos : [];
+        dados.pagamentos.forEach((pagamento, index) => {
+            if (!pagamento.id) pagamento.id = `pagamento-legado-${index}-${pagamento.pessoaId}-${pagamento.mesAno}`;
+        });
         window.dados = dados;
 
         let titularObj = dados.pessoas.find(p => p.titular);
@@ -528,52 +580,251 @@
         document.getElementById('lblVencimento').textContent = dados.config.vencimento;
         document.getElementById('headerTitularSub').textContent = `Titular: ${dados.config.nomeTitular}`;
         document.getElementById('badgeNomeTitularProprio').textContent = `Titular: ${dados.config.nomeTitular}`;
+        const themeToggle = document.getElementById('themeToggle');
+        document.body.classList.toggle('dark-mode', localStorage.getItem('cartao_theme') === 'dark');
+        const atualizarRotuloTema = () => {
+            const dark = document.body.classList.contains('dark-mode');
+            themeToggle.textContent = dark ? 'Claro' : 'Escuro';
+            themeToggle.setAttribute('aria-label', dark ? 'Ativar modo claro' : 'Ativar modo escuro');
+        };
+        atualizarRotuloTema();
+        themeToggle.addEventListener('click', () => {
+            const dark = document.body.classList.toggle('dark-mode');
+            localStorage.setItem('cartao_theme', dark ? 'dark' : 'light');
+            atualizarRotuloTema();
+        });
 
         const hoje = new Date();
         const mesAtualStr = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, '0')}`;
         document.getElementById('filtroMesFatura').value = mesAtualStr;
-        document.getElementById('pagData').value = hoje.toISOString().split('T')[0];
+        document.getElementById('pagData').value = dataIsoLocal(hoje);
 
         renderizarFaturas();
-        lucide.createIcons();
+        window.lucide?.createIcons?.();
+        const backupSchedule = localStorage.getItem('cartao_backup_schedule') || 'off';
+        document.getElementById('backupAgendado').value = backupSchedule;
+        document.getElementById('backupAgendado').addEventListener('change', configurarLembreteBackup);
+        atualizarLembreteBackup();
 
         function salvarDados() {
             window.dados = dados;
             localStorage.setItem('cartao_dados', JSON.stringify(dados));
         }
 
-        function exportarBackupJson() {
-            const dadosStr = JSON.stringify(dados, null, 2);
-            const blob = new Blob([dadosStr], { type: 'application/json' });
+        function snapshotBackup() {
+            const recurring = JSON.parse(localStorage.getItem(RECURRING_STORAGE_KEY) || '[]');
+            if (!Array.isArray(recurring)) throw new Error('Os dados de recorrência locais estão inválidos; não foi possível montar o backup.');
+            return {
+                format: 'gerenciador-faturas-backup',
+                version: 2,
+                exportedAt: new Date().toISOString(),
+                data: dados,
+                recurring
+            };
+        }
+
+        function downloadBackup(contents, filename = 'backup_cartao') {
+            const blob = new Blob([contents], { type: 'application/json' });
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
             a.href = url;
-            a.download = `backup_cartao_${new Date().toISOString().split('T')[0]}.json`;
+            a.download = `${filename}_${dataIsoLocal()}.json`;
             a.click();
-            URL.revokeObjectURL(url);
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+            marcarBackupRealizado();
         }
 
-        function importarBackupJson(event) {
+        function exportarBackupJson() {
+            downloadBackup(JSON.stringify(snapshotBackup(), null, 2));
+        }
+
+        async function derivarChaveBackup(password, salt) {
+            const material = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveKey']);
+            return crypto.subtle.deriveKey(
+                { name: 'PBKDF2', salt, iterations: 310000, hash: 'SHA-256' },
+                material,
+                { name: 'AES-GCM', length: 256 },
+                false,
+                ['encrypt', 'decrypt']
+            );
+        }
+
+        function bytesBase64(bytes) {
+            const values = new Uint8Array(bytes);
+            let binary = '';
+            for (let offset = 0; offset < values.length; offset += 0x8000) {
+                binary += String.fromCharCode(...values.subarray(offset, offset + 0x8000));
+            }
+            return btoa(binary);
+        }
+
+        function base64Bytes(value) {
+            return Uint8Array.from(atob(value), character => character.charCodeAt(0));
+        }
+
+        async function exportarBackupCriptografado() {
+            if (!crypto?.subtle) {
+                mostrarMensagem('A criptografia exige uma conexão segura (HTTPS) e um navegador atualizado.', 'Indisponível');
+                return;
+            }
+            const password = prompt('Crie uma senha para criptografar este backup (mínimo 8 caracteres):');
+            if (password === null) return;
+            if (password.length < 8) {
+                mostrarMensagem('Use uma senha com pelo menos 8 caracteres.', 'Senha muito curta');
+                return;
+            }
+            if (prompt('Digite a senha novamente para confirmar:') !== password) {
+                mostrarMensagem('As senhas não conferem. O backup não foi criado.', 'Senha não confirmada');
+                return;
+            }
+            const salt = crypto.getRandomValues(new Uint8Array(16));
+            const iv = crypto.getRandomValues(new Uint8Array(12));
+            const key = await derivarChaveBackup(password, salt);
+            const encrypted = await crypto.subtle.encrypt(
+                { name: 'AES-GCM', iv },
+                key,
+                new TextEncoder().encode(JSON.stringify(snapshotBackup()))
+            );
+            const envelope = {
+                format: 'gerenciador-faturas-encrypted-backup',
+                version: 1,
+                algorithm: 'AES-GCM',
+                kdf: 'PBKDF2-SHA-256',
+                iterations: 310000,
+                salt: bytesBase64(salt),
+                iv: bytesBase64(iv),
+                ciphertext: bytesBase64(encrypted)
+            };
+            downloadBackup(JSON.stringify(envelope, null, 2), 'backup_cartao_criptografado');
+        }
+
+        function validarBackupImportado(value) {
+            const backup = value?.format === 'gerenciador-faturas-backup' ? value.data : value;
+            if (!backup || typeof backup !== 'object' || Array.isArray(backup) ||
+                !backup.config || typeof backup.config !== 'object' || !Array.isArray(backup.pessoas)) {
+                throw new Error('O arquivo não contém uma estrutura de backup válida.');
+            }
+            for (const key of ['compras', 'pagamentos', 'antecipacoes']) {
+                if (backup[key] === undefined) backup[key] = [];
+                else if (!Array.isArray(backup[key])) throw new Error(`A lista "${key}" do backup é inválida.`);
+            }
+            if (backup.pessoas.some(person => !person || typeof person !== 'object' || person.id == null || typeof person.nome !== 'string')) {
+                throw new Error('O backup contém uma pessoa inválida.');
+            }
+            if (backup.compras.some(purchase => !purchase || typeof purchase !== 'object' ||
+                purchase.pessoaId == null || !backup.pessoas.some(person => String(person.id) === String(purchase.pessoaId)) ||
+                (purchase.data && !window.FaturaCore.validIsoDate(purchase.data)) ||
+                !Number.isFinite(Number(purchase.valorTotal)) || Number(purchase.valorTotal) < 0 ||
+                !Number.isInteger(Number(purchase.parcelas)) || Number(purchase.parcelas) < 1 || Number(purchase.parcelas) > 48)) {
+                throw new Error('O backup contém uma compra inválida.');
+            }
+            if (backup.pagamentos.some(payment => !payment || typeof payment !== 'object' ||
+                payment.pessoaId == null || !Number.isFinite(Number(payment.valorPago)) || Number(payment.valorPago) < 0 ||
+                (payment.mesAno && !/^\d{4}-\d{2}$/.test(payment.mesAno)) ||
+                (payment.dataPagamento && !window.FaturaCore.validIsoDate(payment.dataPagamento)))) {
+                throw new Error('O backup contém um pagamento inválido.');
+            }
+            if (backup.antecipacoes.some(advance => !advance || typeof advance !== 'object' ||
+                advance.compraId == null || !backup.compras.some(purchase => String(purchase.id) === String(advance.compraId)) ||
+                !Number.isInteger(Number(advance.qtd)) || Number(advance.qtd) < 1 ||
+                !Number.isFinite(Number(advance.desconto)) || Number(advance.desconto) < 0)) {
+                throw new Error('O backup contém uma antecipação inválida.');
+            }
+            const recurring = value?.format === 'gerenciador-faturas-backup' ? (value.recurring ?? []) : [];
+            if (!Array.isArray(recurring)) throw new Error('A lista de recorrências do backup é inválida.');
+            if (recurring.some(record => !record || typeof record !== 'object' ||
+                typeof record.description !== 'string' || !Number.isFinite(Number(record.amount)) || Number(record.amount) <= 0 ||
+                !backup.pessoas.some(person => String(person.id) === String(record.personId)) ||
+                !window.FaturaCore.validIsoDate(record.startDate) ||
+                !['weekly', 'monthly', 'yearly'].includes(record.frequency) ||
+                (record.endDate && (!window.FaturaCore.validIsoDate(record.endDate) || record.endDate < record.startDate)))) {
+                throw new Error('O backup contém uma recorrência inválida.');
+            }
+            return { data: backup, recurring };
+        }
+
+        async function importarBackupJson(event) {
             const arquivo = event.target.files[0];
             if (!arquivo) return;
-            const leitor = new FileReader();
-            leitor.onload = function(e) {
-                try {
-                    const dadosImportados = JSON.parse(e.target.result);
-                    if (dadosImportados && dadosImportados.config && dadosImportados.pessoas) {
-                        dados = dadosImportados;
-                        salvarDados();
-                        mostrarMensagem('Backup restaurado com sucesso! A página será atualizada.', 'Sucesso', () => {
-                            location.reload();
-                        });
-                    } else {
-                        mostrarMensagem('O arquivo selecionado não possui um formato de backup válido.', 'Erro');
+            try {
+                if (arquivo.size > 25 * 1024 * 1024) throw new Error('O arquivo excede o limite de 25 MB.');
+                let parsed = JSON.parse(await arquivo.text());
+                if (parsed?.format === 'gerenciador-faturas-encrypted-backup') {
+                    if (parsed.version !== 1 || parsed.algorithm !== 'AES-GCM' || parsed.kdf !== 'PBKDF2-SHA-256' || parsed.iterations !== 310000) {
+                        throw new Error('O formato ou algoritmo deste backup criptografado não é suportado.');
                     }
-                } catch (err) {
-                    mostrarMensagem('Erro ao ler o arquivo JSON.', 'Erro');
+                    const password = prompt('Digite a senha usada para criptografar o backup:');
+                    if (password === null) return;
+                    const key = await derivarChaveBackup(password, base64Bytes(parsed.salt));
+                    const decrypted = await crypto.subtle.decrypt(
+                        { name: 'AES-GCM', iv: base64Bytes(parsed.iv) },
+                        key,
+                        base64Bytes(parsed.ciphertext)
+                    );
+                    parsed = JSON.parse(new TextDecoder().decode(decrypted));
+                } else if (prompt('Para confirmar a restauração, digite RESTAURAR:') !== 'RESTAURAR') {
+                    return;
                 }
-            };
-            leitor.readAsText(arquivo);
+                const validated = validarBackupImportado(parsed);
+                dados = validated.data;
+                window.dados = dados;
+                localStorage.setItem('cartao_dados', JSON.stringify(dados));
+                localStorage.setItem(RECURRING_STORAGE_KEY, JSON.stringify(validated.recurring));
+                mostrarMensagem('Backup validado e restaurado. O aplicativo será atualizado.', 'Backup restaurado', () => location.reload());
+            } catch (error) {
+                const isDecryptError = error?.name === 'OperationError';
+                mostrarMensagem(isDecryptError ? 'Senha incorreta ou arquivo criptografado danificado.' : (error.message || 'Não foi possível ler o backup.'), 'Falha ao restaurar');
+            } finally {
+                event.target.value = '';
+            }
+        }
+
+        function backupDateAfter(date, interval) {
+            const next = new Date(`${date}T12:00:00`);
+            if (interval === 'weekly') next.setDate(next.getDate() + 7);
+            else {
+                const day = next.getDate();
+                next.setDate(1);
+                next.setMonth(next.getMonth() + 1);
+                const lastDay = new Date(next.getFullYear(), next.getMonth() + 1, 0).getDate();
+                next.setDate(Math.min(day, lastDay));
+            }
+            return `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, '0')}-${String(next.getDate()).padStart(2, '0')}`;
+        }
+
+        function marcarBackupRealizado() {
+            const today = new Date();
+            const todayIso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+            const interval = localStorage.getItem(BACKUP_SCHEDULE_KEY) || 'off';
+            localStorage.setItem(BACKUP_NEXT_DATE_KEY, interval === 'off' ? '' : backupDateAfter(todayIso, interval));
+            atualizarLembreteBackup();
+        }
+
+        function atualizarLembreteBackup() {
+            const interval = localStorage.getItem(BACKUP_SCHEDULE_KEY) || 'off';
+            const nextDate = localStorage.getItem(BACKUP_NEXT_DATE_KEY);
+            const due = interval !== 'off' && (!nextDate || nextDate <= dataIsoLocal());
+            document.getElementById('backupReminderButton')?.classList.toggle('hidden', !due);
+            document.getElementById('backupDueBanner')?.classList.toggle('hidden', !due);
+            const status = document.getElementById('backupStatus');
+            if (status) status.textContent = interval === 'off' ? 'Lembrete desligado' : due ? 'Backup recomendado' : `Próximo: ${nextDate}`;
+        }
+
+        function configurarLembreteBackup(event) {
+            const interval = event.target.value;
+            localStorage.setItem(BACKUP_SCHEDULE_KEY, interval);
+            if (interval === 'off') {
+                localStorage.removeItem(BACKUP_NEXT_DATE_KEY);
+            } else {
+                const today = new Date();
+                const todayIso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+                localStorage.setItem(BACKUP_NEXT_DATE_KEY, backupDateAfter(todayIso, interval));
+            }
+            atualizarLembreteBackup();
+        }
+
+        function dataIsoLocal(date = new Date()) {
+            return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
         }
 
         function mudarAba(aba) {
@@ -593,7 +844,7 @@
 
             if(aba === 'faturas') renderizarFaturas();
             if(aba === 'proprias') renderizarProprias();
-            lucide.createIcons();
+            window.lucide?.createIcons?.();
         }
 
         function abrirModalConfig() {
@@ -604,7 +855,7 @@
             const modal = document.getElementById('modalConfig');
             modal.classList.remove('hidden');
             modal.classList.add('flex');
-            lucide.createIcons();
+            window.lucide?.createIcons?.();
         }
 
         function fecharModalConfig() {
@@ -688,7 +939,7 @@
             const modal = document.getElementById('modalConfirmacaoExclusaoPessoa');
             modal.classList.remove('hidden');
             modal.classList.add('flex');
-            lucide.createIcons();
+            window.lucide?.createIcons?.();
         }
 
         function fecharModalExclusaoPessoa() {
@@ -708,24 +959,30 @@
 
         function renderizarListaPessoasModal() {
             const container = document.getElementById('listaPessoasCadastradas');
-            container.innerHTML = '';
+            container.replaceChildren();
             let pessoasOrdenadas = [...dados.pessoas].sort((a, b) => a.nome.localeCompare(b.nome));
             pessoasOrdenadas.forEach(p => {
-                container.innerHTML += `
-                    <div class="p-2.5 flex justify-between items-center text-xs sm:text-sm bg-white gap-2">
-                        <span class="font-medium text-slate-700 truncate">${p.nome} ${p.titular ? '<span class="text-[10px] dynamic-light-bg dynamic-text px-1.5 py-0.5 rounded-md ml-1 font-semibold">Titular</span>' : ''}</span>
-                        <div class="flex items-center gap-1.5 shrink-0">
-                            ${!p.titular ? `<button type="button" onclick="abrirModalEditarPessoa('${p.id}', '${p.nome.replace(/'/g, "\\'")}')" class="dynamic-text hover:underline text-xs font-semibold">Editar</button>` : ''}
-                            ${!p.titular ? `<button type="button" onclick="excluirPessoa('${p.id}')" class="text-rose-600 hover:text-rose-800 text-xs font-semibold">Excluir</button>` : ''}
-                        </div>
-                    </div>
-                `;
+                const row = criarElemento('div', 'p-2.5 flex justify-between items-center text-xs sm:text-sm bg-white gap-2');
+                const name = criarElemento('span', 'font-medium text-slate-700 truncate', p.nome);
+                if (p.titular) name.appendChild(criarElemento('span', 'text-[10px] dynamic-light-bg dynamic-text px-1.5 py-0.5 rounded-md ml-1 font-semibold', 'Titular'));
+                const actions = criarElemento('div', 'flex items-center gap-1.5 shrink-0');
+                if (!p.titular) {
+                    const edit = criarElemento('button', 'dynamic-text hover:underline text-xs font-semibold', 'Editar');
+                    edit.type = 'button';
+                    edit.addEventListener('click', () => abrirModalEditarPessoa(p.id, p.nome));
+                    const remove = criarElemento('button', 'text-rose-600 hover:text-rose-800 text-xs font-semibold', 'Excluir');
+                    remove.type = 'button';
+                    remove.addEventListener('click', () => excluirPessoa(p.id));
+                    actions.append(edit, remove);
+                }
+                row.append(name, actions);
+                container.appendChild(row);
             });
         }
 
         function atualizarSelectDevedores(selecionadoId = '') {
             const select = document.getElementById('compraPessoa');
-            select.innerHTML = '';
+            select.replaceChildren();
             let devedoresOrd = dados.pessoas.filter(p => !p.titular).sort((a, b) => a.nome.localeCompare(b.nome));
             devedoresOrd.forEach(p => {
                 const opt = document.createElement('option');
@@ -747,7 +1004,7 @@
             document.getElementById('editCompraId').value = '';
             document.getElementById('tituloFormCompra').textContent = "Nova Compra";
             document.getElementById('formCompra').reset();
-            document.getElementById('compraData').value = new Date().toISOString().split('T')[0];
+            document.getElementById('compraData').value = dataIsoLocal();
             document.getElementById('compraParcelas').value = 1;
             document.getElementById('divSelectPessoaCompra').style.display = 'block';
             atualizarSelectDevedores();
@@ -761,7 +1018,7 @@
             document.getElementById('editCompraId').value = '';
             document.getElementById('tituloFormCompra').textContent = "Lançar Gasto Próprio";
             document.getElementById('formCompra').reset();
-            document.getElementById('compraData').value = new Date().toISOString().split('T')[0];
+            document.getElementById('compraData').value = dataIsoLocal();
             document.getElementById('compraParcelas').value = 1;
             document.getElementById('divSelectPessoaCompra').style.display = 'none';
 
@@ -779,14 +1036,14 @@
         function abrirModalCompraConjunta() {
             document.getElementById('conjuntaDesc').value = '';
             document.getElementById('conjuntaValorTotal').value = '';
-            document.getElementById('conjuntaData').value = new Date().toISOString().split('T')[0];
+            document.getElementById('conjuntaData').value = dataIsoLocal();
             renderizarInputsCompraConjunta();
             atualizarRestanteConjunta();
 
             const modal = document.getElementById('modalCompraConjunta');
             modal.classList.remove('hidden');
             modal.classList.add('flex');
-            lucide.createIcons();
+            window.lucide?.createIcons?.();
         }
 
         function fecharModalCompraConjunta() {
@@ -797,18 +1054,25 @@
 
         function renderizarInputsCompraConjunta() {
             const container = document.getElementById('listaAtribuicaoConjunta');
-            container.innerHTML = '';
+            container.replaceChildren();
             let pessoasOrd = [...dados.pessoas].sort((a, b) => a.nome.localeCompare(b.nome));
             pessoasOrd.forEach(p => {
-                container.innerHTML += `
-                    <div class="flex items-center justify-between gap-2 bg-white p-2 rounded-xl border border-slate-200">
-                        <span class="text-xs sm:text-sm font-medium text-slate-700 truncate flex-1">${p.nome} ${p.titular ? '(Você)' : ''}</span>
-                        <div class="flex items-center gap-1.5 shrink-0">
-                            <input type="number" step="0.01" placeholder="0,00" data-pessoa-id="${p.id}" oninput="atualizarRestanteConjunta()" class="dynamic-ring input-conjunta w-24 border border-slate-300 rounded-lg p-1.5 text-xs font-medium outline-none text-right bg-slate-50">
-                            <button type="button" onclick="atribuirRestantePara('${p.id}')" class="text-[10px] dynamic-light-bg dynamic-text font-semibold px-2 py-1.5 rounded-lg border border-slate-200" title="Atribuir restante">Restante</button>
-                        </div>
-                    </div>
-                `;
+                const row = criarElemento('div', 'flex items-center justify-between gap-2 bg-white p-2 rounded-xl border border-slate-200');
+                row.appendChild(criarElemento('span', 'text-xs sm:text-sm font-medium text-slate-700 truncate flex-1', `${p.nome}${p.titular ? ' (Você)' : ''}`));
+                const controls = criarElemento('div', 'flex items-center gap-1.5 shrink-0');
+                const input = criarElemento('input', 'dynamic-ring input-conjunta w-24 border border-slate-300 rounded-lg p-1.5 text-xs font-medium outline-none text-right bg-slate-50');
+                input.type = 'number';
+                input.step = '0.01';
+                input.placeholder = '0,00';
+                input.dataset.pessoaId = p.id;
+                input.addEventListener('input', atualizarRestanteConjunta);
+                const assign = criarElemento('button', 'text-[10px] dynamic-light-bg dynamic-text font-semibold px-2 py-1.5 rounded-lg border border-slate-200', 'Restante');
+                assign.type = 'button';
+                assign.title = 'Atribuir restante';
+                assign.addEventListener('click', () => atribuirRestantePara(p.id));
+                controls.append(input, assign);
+                row.appendChild(controls);
+                container.appendChild(row);
             });
         }
 
@@ -939,7 +1203,7 @@
             const modal = document.getElementById('modalConfirmacaoExclusao');
             modal.classList.remove('hidden');
             modal.classList.add('flex');
-            lucide.createIcons();
+            window.lucide?.createIcons?.();
         }
 
         function fecharModalExclusao() {
@@ -987,6 +1251,19 @@
             return val.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
         }
 
+        function criarElemento(tag, classes = '', texto = undefined) {
+            const elemento = document.createElement(tag);
+            if (classes) elemento.className = classes;
+            if (texto !== undefined) elemento.textContent = texto;
+            return elemento;
+        }
+
+        function criarIcone(nome, classes) {
+            const icone = criarElemento('i', classes);
+            icone.setAttribute('data-lucide', nome);
+            return icone;
+        }
+
         function mudarMes(qtd) {
             const input = document.getElementById('filtroMesFatura');
             input.value = somarMeses(input.value, qtd);
@@ -995,17 +1272,13 @@
 
         function calcularCronogramaCompra(c, virada) {
             const mesInicial = obterMesFaturaDeUmaData(c.data, virada);
-            const totalCentavos = Math.round(c.valorTotal * 100);
-            const valorBaseCentavos = Math.floor(totalCentavos / c.parcelas);
-            const restoCentavos = totalCentavos % c.parcelas;
-            
+            const valoresParcelas = window.FaturaCore.installmentAmounts(Number(c.valorTotal), Number(c.parcelas));
             let parcelas = [];
             for (let i = 0; i < c.parcelas; i++) {
-                const centavosDestaParcela = valorBaseCentavos + (i < restoCentavos ? 1 : 0);
                 parcelas.push({
                     nOriginal: i + 1,
                     mes: somarMeses(mesInicial, i),
-                    valor: centavosDestaParcela / 100,
+                    valor: valoresParcelas[i],
                     antecipadaDe: null,
                     desconto: 0
                 });
@@ -1013,6 +1286,7 @@
 
             let ants = dados.antecipacoes.filter(a => String(a.compraId) === String(c.id));
             ants.forEach(ant => {
+                const parcelasAntecipadas = [];
                 for (let q = 0; q < ant.qtd; q++) {
                     let ultimaAtivaIndex = -1;
                     for (let p = parcelas.length - 1; p >= 0; p--) {
@@ -1024,15 +1298,28 @@
 
                     if (ultimaAtivaIndex !== -1) {
                         parcelas[ultimaAtivaIndex].removida = true;
-                        parcelas.push({
+                        const parcelaAntecipada = {
                             nOriginal: parcelas[ultimaAtivaIndex].nOriginal,
                             mes: ant.mesDestino,
-                            valor: parcelas[ultimaAtivaIndex].valor - (q === 0 ? ant.desconto : 0),
+                            valor: parcelas[ultimaAtivaIndex].valor,
                             antecipadaDe: parcelas[ultimaAtivaIndex].mes,
-                            desconto: q === 0 ? ant.desconto : 0
-                        });
+                            desconto: 0
+                        };
+                        parcelasAntecipadas.push(parcelaAntecipada);
+                        parcelas.push(parcelaAntecipada);
                     }
                 }
+                const descontoTotalCentavos = Math.max(0, Math.round((Number(ant.desconto) || 0) * 100));
+                const descontos = window.FaturaCore.allocateDiscount(
+                    descontoTotalCentavos / 100,
+                    parcelasAntecipadas.map(parcela => parcela.valor)
+                );
+                parcelasAntecipadas.forEach((parcela, index) => {
+                    const valorOriginalCentavos = Math.round(parcela.valor * 100);
+                    const descontoAplicadoCentavos = Math.round(descontos[index] * 100);
+                    parcela.valor = (valorOriginalCentavos - descontoAplicadoCentavos) / 100;
+                    parcela.desconto = descontoAplicadoCentavos / 100;
+                });
             });
 
             return parcelas.filter(p => !p.removida);
@@ -1087,14 +1374,13 @@
                         }
                     });
 
-                    let pag = dados.pagamentos.find(p => p.pessoaId === pId && p.mesAno === mesCorrido);
-                    let pagoMes = pag ? pag.valorPago : 0;
+                    let pagoMes = window.FaturaCore.totalPayments(dados.pagamentos, pId, mesCorrido);
                     let dataVencObj = obterDataVencimentoFatura(mesCorrido, vencimentoDia);
 
                     let totalDevidoMes = gastoMes + saldoAcumulado;
                     let diferenca = pagoMes - totalDevidoMes;
 
-                    if (diferenca >= -1.00 && diferenca < 0) diferenca = 0;
+                    if (window.FaturaCore.paymentWithinTolerance(diferenca)) diferenca = 0;
 
                     if (dataHoje > dataVencObj && diferenca < -0.05) {
                         saldoAcumulado = Math.abs(diferenca);
@@ -1106,8 +1392,7 @@
                 }
             }
 
-            let pagAtual = dados.pagamentos.find(p => p.pessoaId === pId && p.mesAno === mesAno);
-            let pago = pagAtual ? pagAtual.valorPago : 0;
+            let pago = window.FaturaCore.totalPayments(dados.pagamentos, pId, mesAno);
 
             let saldoAnterior = saldoAcumulado > 0 ? saldoAcumulado : 0;
             let totalDevidoComSaldo = totalGastos + saldoAnterior;
@@ -1134,94 +1419,111 @@
                 somaTotalRecebido += d.pago;
             });
 
-            document.getElementById('resumoFaturaCards').innerHTML = `
-                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
-                    <p class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Total Devedores</p>
-                    <p class="text-xl sm:text-2xl font-extrabold text-slate-800 mt-1">${formatarMoeda(somaTotalGastosDevedores)}</p>
-                </div>
-                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
-                    <p class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Total Recebido</p>
-                    <p class="text-xl sm:text-2xl font-extrabold text-emerald-600 mt-1">${formatarMoeda(somaTotalRecebido)}</p>
-                </div>
-                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
-                    <p class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Pendente Geral</p>
-                    <p class="text-xl sm:text-2xl font-extrabold dynamic-text mt-1">${formatarMoeda(somaTotalGastosDevedores - somaTotalRecebido)}</p>
-                </div>
-            `;
+            const resumo = document.getElementById('resumoFaturaCards');
+            resumo.replaceChildren();
+            [
+                ['Total Devedores', somaTotalGastosDevedores, 'text-slate-800'],
+                ['Total Recebido', somaTotalRecebido, 'text-emerald-600'],
+                ['Pendente Geral', somaTotalGastosDevedores - somaTotalRecebido, 'dynamic-text']
+            ].forEach(([label, amount, color]) => {
+                const card = criarElemento('div', 'bg-white p-4 rounded-2xl border border-slate-200 shadow-xs');
+                card.append(
+                    criarElemento('p', 'text-[11px] font-bold text-slate-400 uppercase tracking-wider', label),
+                    criarElemento('p', `text-xl sm:text-2xl font-extrabold mt-1 ${color}`, formatarMoeda(amount))
+                );
+                resumo.appendChild(card);
+            });
 
             const container = document.getElementById('listaDevedoresFatura');
-            container.innerHTML = '';
+            container.replaceChildren();
 
             const devedoresIds = Object.keys(devedoresTotaisMes).sort((a, b) => devedoresTotaisMes[a].nome.localeCompare(devedoresTotaisMes[b].nome));
 
             if (devedoresIds.length === 0) {
-                container.innerHTML = `<div class="p-6 text-center text-slate-400 text-xs sm:text-sm">Nenhum devedor com contas nesta fatura.</div>`;
+                container.appendChild(criarElemento('div', 'p-6 text-center text-slate-400 text-xs sm:text-sm', 'Nenhum devedor com contas nesta fatura.'));
                 return;
             }
 
             devedoresIds.forEach(pId => {
                 const d = devedoresTotaisMes[pId];
                 let diferenca = d.pago - d.totalDevidoComSaldo;
-                if (diferenca >= -1.00 && diferenca < 0) diferenca = 0;
+                if (window.FaturaCore.paymentWithinTolerance(diferenca)) diferenca = 0;
 
-                let badgeStatus = '';
+                let badgeStatus;
                 if (d.pago === 0 && d.totalDevidoComSaldo > 0) {
-                    badgeStatus = `<span class="bg-amber-50 text-amber-700 text-[10px] sm:text-xs px-2 py-0.5 rounded-full font-semibold border border-amber-200/50">Pendente</span>`;
+                    badgeStatus = criarElemento('span', 'bg-amber-50 text-amber-700 text-[10px] sm:text-xs px-2 py-0.5 rounded-full font-semibold border border-amber-200/50', 'Pendente');
                 } else if (diferenca >= -0.05) {
-                    badgeStatus = `<span class="bg-emerald-50 text-emerald-700 text-[10px] sm:text-xs px-2 py-0.5 rounded-full font-semibold border border-emerald-200/50">Quitado</span>`;
+                    badgeStatus = criarElemento('span', 'bg-emerald-50 text-emerald-700 text-[10px] sm:text-xs px-2 py-0.5 rounded-full font-semibold border border-emerald-200/50', 'Quitado');
                 } else {
-                    badgeStatus = `<span class="bg-rose-50 text-rose-700 text-[10px] sm:text-xs px-2 py-0.5 rounded-full font-semibold border border-rose-200/50">Faltou ${formatarMoeda(Math.abs(diferenca))}</span>`;
+                    badgeStatus = criarElemento('span', 'bg-rose-50 text-rose-700 text-[10px] sm:text-xs px-2 py-0.5 rounded-full font-semibold border border-rose-200/50', `Faltou ${formatarMoeda(Math.abs(diferenca))}`);
                 }
 
-                let htmlCompras = d.comprasDoMes.map(c => `
-                    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center text-xs sm:text-sm py-2 px-2.5 bg-slate-50 rounded-xl mb-1.5 border border-slate-100 gap-2">
-                        <div class="min-w-0">
-                            <span class="font-medium text-slate-700 break-words">${c.descricao}</span>
-                            <span class="text-[11px] text-slate-400 ml-1">(P.${c.parcelaAtual}/${c.totalParcelas})</span>
-                            ${c.descontoAplicado > 0 ? `<span class="text-[10px] bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded ml-1 font-semibold">Desc: -${formatarMoeda(c.descontoAplicado)}</span>` : ''}
-                        </div>
-                        <div class="flex items-center gap-1.5 w-full sm:w-auto justify-end flex-wrap shrink-0">
-                            <span class="font-bold text-slate-800">${formatarMoeda(c.valorParcela)}</span>
-                            ${c.totalParcelas > 1 ? `<button onclick="abrirModalAntecipacao('${c.id}', '${mesAno}', '${c.descricao.replace(/'/g, "\\'")}')" class="text-emerald-600 hover:text-emerald-800 text-[11px] font-semibold bg-emerald-50 px-2 py-1 rounded border border-emerald-200">Antecipar</button>` : ''}
-                            <button onclick="editarCompra('${c.id}')" class="dynamic-text text-[11px] font-semibold dynamic-light-bg px-2 py-1 rounded border border-slate-200">Editar</button>
-                            <button onclick="excluirCompra('${c.id}')" class="text-rose-600 hover:text-rose-800 text-[11px] font-semibold bg-rose-50 px-2 py-1 rounded border border-rose-200">Excluir</button>
-                        </div>
-                    </div>
-                `).join('');
+                const debtor = criarElemento('div', 'p-3.5 sm:p-5 transition hover:bg-slate-50/50 w-full box-border');
+                const header = criarElemento('div', 'flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2.5');
+                const identity = criarElemento('div', 'cursor-pointer flex-1 min-w-0 w-full sm:w-auto');
+                identity.addEventListener('click', () => toggleDetalhesDevedor(pId));
+                const nameLine = criarElemento('div', 'flex items-center gap-2');
+                nameLine.append(criarElemento('h4', 'font-bold text-slate-800 text-sm sm:text-base truncate', d.nome));
+                const chevron = criarIcone('chevron-down', 'w-4 h-4 text-slate-400 transition-transform shrink-0');
+                chevron.id = `icon-${pId}`;
+                nameLine.appendChild(chevron);
+                identity.append(
+                    nameLine,
+                    criarElemento('p', 'text-[11px] sm:text-xs text-slate-500 mt-0.5 truncate', `Gastos: ${formatarMoeda(d.totalGastos)}${d.saldoAnterior !== 0 ? ` | Anterior: ${formatarMoeda(d.saldoAnterior)}` : ''}`)
+                );
+                const right = criarElemento('div', 'flex items-center justify-between sm:justify-end gap-2 w-full sm:w-auto flex-wrap');
+                const amounts = criarElemento('div', 'text-left sm:text-right');
+                amounts.append(
+                    criarElemento('p', 'text-xs sm:text-sm font-extrabold text-slate-900', formatarMoeda(d.totalDevidoComSaldo)),
+                    criarElemento('p', 'text-[11px] text-emerald-600 font-medium', `Pago: ${formatarMoeda(d.pago)}`)
+                );
+                const actions = criarElemento('div', 'flex items-center gap-1.5');
+                const share = criarElemento('button', 'bg-slate-100 hover:bg-slate-200 text-slate-700 p-2 rounded-xl text-xs font-bold flex items-center transition');
+                share.type = 'button';
+                share.title = 'Enviar Fatura';
+                share.appendChild(criarIcone('share-2', 'w-3.5 h-3.5'));
+                share.addEventListener('click', () => abrirModalEnviarFatura(pId, mesAno));
+                const pay = criarElemento('button', 'dynamic-light-bg dynamic-text px-2.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1 transition');
+                pay.type = 'button';
+                pay.append(criarIcone('dollar-sign', 'w-3.5 h-3.5'), document.createTextNode(' Pagar'));
+                pay.addEventListener('click', () => abrirModalPagamento(pId, mesAno, Math.max(0, d.totalDevidoComSaldo - d.pago)));
+                actions.append(share, pay);
+                right.append(amounts, badgeStatus, actions);
+                header.append(identity, right);
 
-                container.innerHTML += `
-                    <div class="p-3.5 sm:p-5 transition hover:bg-slate-50/50 w-full box-border">
-                        <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2.5">
-                            <div class="cursor-pointer flex-1 min-w-0 w-full sm:w-auto" onclick="toggleDetalhesDevedor('${pId}')">
-                                <div class="flex items-center gap-2">
-                                    <h4 class="font-bold text-slate-800 text-sm sm:text-base truncate">${d.nome}</h4>
-                                    <i data-lucide="chevron-down" id="icon-${pId}" class="w-4 h-4 text-slate-400 transition-transform shrink-0"></i>
-                                </div>
-                                <p class="text-[11px] sm:text-xs text-slate-500 mt-0.5 truncate">Gastos: ${formatarMoeda(d.totalGastos)} ${d.saldoAnterior !== 0 ? `| Anterior: ${formatarMoeda(d.saldoAnterior)}` : ''}</p>
-                            </div>
-                            <div class="flex items-center justify-between sm:justify-end gap-2 w-full sm:w-auto flex-wrap">
-                                <div class="text-left sm:text-right">
-                                    <p class="text-xs sm:text-sm font-extrabold text-slate-900">${formatarMoeda(d.totalDevidoComSaldo)}</p>
-                                    <p class="text-[11px] text-emerald-600 font-medium">Pago: ${formatarMoeda(d.pago)}</p>
-                                </div>
-                                ${badgeStatus}
-                                <div class="flex items-center gap-1.5">
-                                    <button onclick="abrirModalEnviarFatura('${pId}', '${mesAno}')" class="bg-slate-100 hover:bg-slate-200 text-slate-700 p-2 rounded-xl text-xs font-bold flex items-center transition" title="Enviar Fatura">
-                                        <i data-lucide="share-2" class="w-3.5 h-3.5"></i>
-                                    </button>
-                                    <button onclick="abrirModalPagamento('${pId}', '${mesAno}', ${d.totalDevidoComSaldo})" class="dynamic-light-bg dynamic-text px-2.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1 transition">
-                                        <i data-lucide="dollar-sign" class="w-3.5 h-3.5"></i> Pagar
-                                    </button>
-                                </div>
-                            </div>
-                        </div>
-                        <div id="detalhes-${pId}" class="hidden mt-3 pl-2 sm:pl-4 border-l-2 dynamic-border space-y-1 w-full box-border">
-                            ${htmlCompras || '<p class="text-[11px] text-slate-400 italic py-1">Nenhuma compra direta neste mês.</p>'}
-                        </div>
-                    </div>
-                `;
+                const details = criarElemento('div', 'hidden mt-3 pl-2 sm:pl-4 border-l-2 dynamic-border space-y-1 w-full box-border');
+                details.id = `detalhes-${pId}`;
+                if (!d.comprasDoMes.length) details.appendChild(criarElemento('p', 'text-[11px] text-slate-400 italic py-1', 'Nenhuma compra direta neste mês.'));
+                d.comprasDoMes.forEach(c => {
+                    const purchaseRow = criarElemento('div', 'flex flex-col sm:flex-row justify-between items-start sm:items-center text-xs sm:text-sm py-2 px-2.5 bg-slate-50 rounded-xl mb-1.5 border border-slate-100 gap-2');
+                    const description = criarElemento('div', 'min-w-0');
+                    description.append(
+                        criarElemento('span', 'font-medium text-slate-700 break-words', c.descricao),
+                        criarElemento('span', 'text-[11px] text-slate-400 ml-1', `(P.${c.parcelaAtual}/${c.totalParcelas})`)
+                    );
+                    if (c.descontoAplicado > 0) description.appendChild(criarElemento('span', 'text-[10px] bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded ml-1 font-semibold', `Desc: -${formatarMoeda(c.descontoAplicado)}`));
+                    const purchaseActions = criarElemento('div', 'flex items-center gap-1.5 w-full sm:w-auto justify-end flex-wrap shrink-0');
+                    purchaseActions.appendChild(criarElemento('span', 'font-bold text-slate-800', formatarMoeda(c.valorParcela)));
+                    if (c.totalParcelas > 1) {
+                        const advance = criarElemento('button', 'text-emerald-600 hover:text-emerald-800 text-[11px] font-semibold bg-emerald-50 px-2 py-1 rounded border border-emerald-200', 'Antecipar');
+                        advance.type = 'button';
+                        advance.addEventListener('click', () => abrirModalAntecipacao(c.id, mesAno, c.descricao));
+                        purchaseActions.appendChild(advance);
+                    }
+                    const edit = criarElemento('button', 'dynamic-text text-[11px] font-semibold dynamic-light-bg px-2 py-1 rounded border border-slate-200', 'Editar');
+                    edit.type = 'button';
+                    edit.addEventListener('click', () => editarCompra(c.id));
+                    const remove = criarElemento('button', 'text-rose-600 hover:text-rose-800 text-[11px] font-semibold bg-rose-50 px-2 py-1 rounded border border-rose-200', 'Excluir');
+                    remove.type = 'button';
+                    remove.addEventListener('click', () => excluirCompra(c.id));
+                    purchaseActions.append(edit, remove);
+                    purchaseRow.append(description, purchaseActions);
+                    details.appendChild(purchaseRow);
+                });
+                debtor.append(header, details);
+                container.appendChild(debtor);
             });
-            lucide.createIcons();
+            window.lucide?.createIcons?.();
         }
 
         function toggleDetalhesDevedor(pId) {
@@ -1256,20 +1558,20 @@
             }
 
             const listaEl = document.getElementById('extratoItensLista');
-            listaEl.innerHTML = '';
+            listaEl.replaceChildren();
             res.comprasDoMes.forEach(c => {
-                listaEl.innerHTML += `
-                    <div class="flex justify-between items-center py-1 border-b border-slate-800/60 text-[11px] gap-2">
-                        <span class="text-slate-300 truncate">${c.descricao} (${c.parcelaAtual}/${c.totalParcelas})</span>
-                        <span class="font-semibold text-white shrink-0">${formatarMoeda(c.valorParcela)}</span>
-                    </div>
-                `;
+                const row = criarElemento('div', 'flex justify-between items-center py-1 border-b border-slate-800/60 text-[11px] gap-2');
+                row.append(
+                    criarElemento('span', 'text-slate-300 truncate', `${c.descricao} (${c.parcelaAtual}/${c.totalParcelas})`),
+                    criarElemento('span', 'font-semibold text-white shrink-0', formatarMoeda(c.valorParcela))
+                );
+                listaEl.appendChild(row);
             });
 
             const modal = document.getElementById('modalEnviarFatura');
             modal.classList.remove('hidden');
             modal.classList.add('flex');
-            lucide.createIcons();
+            window.lucide?.createIcons?.();
         }
 
         function fecharModalEnviarFatura() {
@@ -1285,7 +1587,7 @@
             const nome = document.getElementById('extratoPessoaNome').textContent.trim();
             const mes = document.getElementById('extratoMesAnoLabel').textContent.trim();
 
-            btn.innerHTML = '<span>Preparando...</span>';
+            btn.textContent = 'Preparando...';
             btn.disabled = true;
 
             // Remove totalmente qualquer limitador de altura ou rolagem no DOM original para renderizar livremente
@@ -1367,8 +1669,8 @@
                     mostrarMensagem('Não foi possível gerar ou compartilhar a imagem da fatura.', 'Erro');
                 }
             } finally {
-                btn.innerHTML = '<i data-lucide="share-2" class="w-4 h-4"></i> Compartilhar Fatura';
-                lucide.createIcons();
+                btn.replaceChildren(criarIcone('share-2', 'w-4 h-4'), document.createTextNode(' Compartilhar Fatura'));
+                window.lucide?.createIcons?.();
                 btn.disabled = false;
             }
         }
@@ -1403,31 +1705,40 @@
 
             document.getElementById('totalPropriasMes').textContent = formatarMoeda(totalMes);
             const container = document.getElementById('listaComprasProprias');
-            container.innerHTML = '';
+            container.replaceChildren();
 
             if (minhasCompras.length === 0) {
-                container.innerHTML = `<div class="p-6 text-center text-slate-400 text-xs">Nenhum gasto pessoal registrado nesta fatura.</div>`;
+                container.appendChild(criarElemento('div', 'p-6 text-center text-slate-400 text-xs', 'Nenhum gasto pessoal registrado nesta fatura.'));
                 return;
             }
 
             minhasCompras.forEach(c => {
-                container.innerHTML += `
-                    <div class="p-3.5 flex flex-col sm:flex-row justify-between items-start sm:items-center text-xs sm:text-sm gap-2">
-                        <div class="min-w-0">
-                            <span class="font-medium text-slate-800 break-words">${c.descricao}</span>
-                            <span class="text-[11px] text-slate-400 ml-1">(P.${c.parcelaAtual}/${c.totalParcelas}) - ${c.data}</span>
-                            ${c.descontoAplicado > 0 ? `<span class="text-[10px] bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded ml-1 font-semibold">Desc: -${formatarMoeda(c.descontoAplicado)}</span>` : ''}
-                        </div>
-                        <div class="flex items-center gap-1.5 w-full sm:w-auto justify-end flex-wrap shrink-0">
-                            <span class="font-bold text-slate-900">${formatarMoeda(c.valorParcela)}</span>
-                            ${c.totalParcelas > 1 ? `<button onclick="abrirModalAntecipacao('${c.id}', '${mesAno}', '${c.descricao.replace(/'/g, "\\'")}')" class="text-emerald-600 hover:text-emerald-800 text-[11px] font-semibold bg-emerald-50 px-2 py-1 rounded border border-emerald-200">Antecipar</button>` : ''}
-                            <button onclick="editarCompra('${c.id}')" class="dynamic-text text-[11px] font-semibold dynamic-light-bg px-2 py-1 rounded border border-slate-200">Editar</button>
-                            <button onclick="excluirCompra('${c.id}')" class="text-rose-600 hover:text-rose-800 text-[11px] font-semibold bg-rose-50 px-2 py-1 rounded border border-rose-200">Excluir</button>
-                        </div>
-                    </div>
-                `;
+                const row = criarElemento('div', 'p-3.5 flex flex-col sm:flex-row justify-between items-start sm:items-center text-xs sm:text-sm gap-2');
+                const description = criarElemento('div', 'min-w-0');
+                description.append(
+                    criarElemento('span', 'font-medium text-slate-800 break-words', c.descricao),
+                    criarElemento('span', 'text-[11px] text-slate-400 ml-1', `(P.${c.parcelaAtual}/${c.totalParcelas}) - ${c.data}`)
+                );
+                if (c.descontoAplicado > 0) description.appendChild(criarElemento('span', 'text-[10px] bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded ml-1 font-semibold', `Desc: -${formatarMoeda(c.descontoAplicado)}`));
+                const actions = criarElemento('div', 'flex items-center gap-1.5 w-full sm:w-auto justify-end flex-wrap shrink-0');
+                actions.appendChild(criarElemento('span', 'font-bold text-slate-900', formatarMoeda(c.valorParcela)));
+                if (c.totalParcelas > 1) {
+                    const advance = criarElemento('button', 'text-emerald-600 hover:text-emerald-800 text-[11px] font-semibold bg-emerald-50 px-2 py-1 rounded border border-emerald-200', 'Antecipar');
+                    advance.type = 'button';
+                    advance.addEventListener('click', () => abrirModalAntecipacao(c.id, mesAno, c.descricao));
+                    actions.appendChild(advance);
+                }
+                const edit = criarElemento('button', 'dynamic-text text-[11px] font-semibold dynamic-light-bg px-2 py-1 rounded border border-slate-200', 'Editar');
+                edit.type = 'button';
+                edit.addEventListener('click', () => editarCompra(c.id));
+                const remove = criarElemento('button', 'text-rose-600 hover:text-rose-800 text-[11px] font-semibold bg-rose-50 px-2 py-1 rounded border border-rose-200', 'Excluir');
+                remove.type = 'button';
+                remove.addEventListener('click', () => excluirCompra(c.id));
+                actions.append(edit, remove);
+                row.append(description, actions);
+                container.appendChild(row);
             });
-            lucide.createIcons();
+            window.lucide?.createIcons?.();
         }
 
         function abrirModalAntecipacao(compraId, mesAno, desc) {
@@ -1454,6 +1765,20 @@
             const mesDestino = document.getElementById('antMesAno').value;
             const qtd = parseInt(document.getElementById('antQtdParcelas').value) || 1;
             const desconto = parseFloat(document.getElementById('antDescontoValor').value) || 0;
+            const compra = dados.compras.find(item => String(item.id) === String(compraId));
+            if (!compra) {
+                mostrarMensagem('Não foi possível localizar a compra para antecipar.', 'Compra não encontrada');
+                return;
+            }
+            const elegiveis = calcularCronogramaCompra(compra, dados.config.virada)
+                .filter(parcela => !parcela.antecipadaDe && parcela.mes > mesDestino)
+                .sort((a, b) => b.mes.localeCompare(a.mes))
+                .slice(0, qtd);
+            const descontoMaximo = elegiveis.reduce((total, parcela) => total + parcela.valor, 0);
+            if (elegiveis.length !== qtd || !window.FaturaCore.discountWithinLimit(desconto, descontoMaximo)) {
+                mostrarMensagem(`O desconto deve ser entre R$ 0,00 e ${formatarMoeda(descontoMaximo)} para as parcelas selecionadas.`, 'Desconto inválido');
+                return;
+            }
 
             dados.antecipacoes.push({ compraId, mesDestino, qtd, desconto });
             salvarDados();
@@ -1465,21 +1790,87 @@
         function abrirModalPagamento(pessoaId, mesAno, valorSugerido) {
             document.getElementById('pagPessoaId').value = pessoaId;
             document.getElementById('pagMesAno').value = mesAno;
-            document.getElementById('pagValor').value = valorSugerido > 0 ? valorSugerido.toFixed(2) : '0.00';
-            document.getElementById('pagData').value = new Date().toISOString().split('T')[0];
-
             const p = dados.pessoas.find(x => x.id === pessoaId);
             document.getElementById('modalTituloPagamento').textContent = `Pagamento: ${p ? p.nome : ''}`;
-
-            const existente = dados.pagamentos.find(x => x.pessoaId === pessoaId && x.mesAno === mesAno);
-            if (existente) {
-                document.getElementById('pagValor').value = existente.valorPago.toFixed(2);
-                document.getElementById('pagData').value = existente.dataPagamento || new Date().toISOString().split('T')[0];
-            }
+            renderizarListaPagamentos(pessoaId, mesAno);
+            prepararNovoPagamento(valorSugerido);
 
             const modal = document.getElementById('modalPagamento');
             modal.classList.remove('hidden');
             modal.classList.add('flex');
+        }
+
+        function renderizarListaPagamentos(pessoaId, mesAno) {
+            const lista = document.getElementById('listaPagamentos');
+            lista.replaceChildren();
+            const pagamentos = dados.pagamentos
+                .filter(p => p.pessoaId === pessoaId && p.mesAno === mesAno)
+                .sort((a, b) => (a.dataPagamento || '').localeCompare(b.dataPagamento || ''));
+            if (!pagamentos.length) {
+                const vazio = document.createElement('p');
+                vazio.className = 'text-[11px] text-slate-400';
+                vazio.textContent = 'Ainda não há pagamentos registrados nesta fatura.';
+                lista.appendChild(vazio);
+                return;
+            }
+            pagamentos.forEach((pagamento) => {
+                const row = document.createElement('div');
+                row.className = 'flex items-center justify-between gap-2 rounded-lg bg-slate-50 px-2.5 py-2 text-xs';
+                const detail = document.createElement('span');
+                detail.className = 'text-slate-600';
+                detail.textContent = `${pagamento.dataPagamento || 'Sem data'} — ${formatarMoeda(Number(pagamento.valorPago) || 0)}`;
+                const actions = document.createElement('div');
+                actions.className = 'flex gap-2 shrink-0';
+                const edit = document.createElement('button');
+                edit.type = 'button';
+                edit.className = 'dynamic-text font-semibold';
+                edit.textContent = 'Editar';
+                edit.addEventListener('click', () => editarPagamento(pagamento.id));
+                const remove = document.createElement('button');
+                remove.type = 'button';
+                remove.className = 'text-rose-600 font-semibold';
+                remove.textContent = 'Excluir';
+                remove.addEventListener('click', () => excluirPagamento(pagamento.id));
+                actions.append(edit, remove);
+                row.append(detail, actions);
+                lista.appendChild(row);
+            });
+        }
+
+        function prepararNovoPagamento(valorSugerido) {
+            const restante = valorSugerido ?? (() => {
+                const pessoaId = document.getElementById('pagPessoaId').value;
+                const mesAno = document.getElementById('pagMesAno').value;
+                const resultado = calcularDadosDevedorMes(pessoaId, mesAno);
+                return Math.max(0, resultado.totalDevidoComSaldo - resultado.pago);
+            })();
+            document.getElementById('pagamentoId').value = '';
+            document.getElementById('pagValor').value = restante > 0 ? restante.toFixed(2) : '';
+            document.getElementById('pagData').value = dataIsoLocal();
+            document.getElementById('pagValorLabel').textContent = 'Valor deste pagamento (R$)';
+            document.getElementById('btnSalvarPagamento').textContent = 'Adicionar pagamento';
+        }
+
+        function editarPagamento(pagamentoId) {
+            const pagamento = dados.pagamentos.find(p => p.id === pagamentoId);
+            if (!pagamento) return;
+            document.getElementById('pagamentoId').value = pagamento.id;
+            document.getElementById('pagValor').value = Number(pagamento.valorPago).toFixed(2);
+            document.getElementById('pagData').value = pagamento.dataPagamento || dataIsoLocal();
+            document.getElementById('pagValorLabel').textContent = 'Editar valor do pagamento (R$)';
+            document.getElementById('btnSalvarPagamento').textContent = 'Salvar edição';
+        }
+
+        function excluirPagamento(pagamentoId) {
+            if (!window.confirm('Excluir este pagamento?')) return;
+            dados.pagamentos = dados.pagamentos.filter(p => p.id !== pagamentoId);
+            salvarDados();
+            const pessoaId = document.getElementById('pagPessoaId').value;
+            const mesAno = document.getElementById('pagMesAno').value;
+            renderizarListaPagamentos(pessoaId, mesAno);
+            const resultado = calcularDadosDevedorMes(pessoaId, mesAno);
+            document.getElementById('pagValor').value = Math.max(0, resultado.totalDevidoComSaldo - resultado.pago).toFixed(2);
+            renderizarFaturas();
         }
 
         function fecharModalPagamento() {
@@ -1494,18 +1885,79 @@
             const mesAno = document.getElementById('pagMesAno').value;
             const valorPago = parseFloat(document.getElementById('pagValor').value) || 0;
             const dataPagamento = document.getElementById('pagData').value;
-
-            dados.pagamentos = dados.pagamentos.filter(p => !(p.pessoaId === pessoaId && p.mesAno === mesAno));
-            dados.pagamentos.push({ pessoaId, mesAno, valorPago, dataPagamento });
+            const pagamentoId = document.getElementById('pagamentoId').value;
+            if (pagamentoId) {
+                const pagamento = dados.pagamentos.find(p => p.id === pagamentoId);
+                if (pagamento) Object.assign(pagamento, { valorPago, dataPagamento });
+            } else {
+                dados.pagamentos.push({
+                    id: `pagamento-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+                    pessoaId,
+                    mesAno,
+                    valorPago,
+                    dataPagamento
+                });
+            }
 
             salvarDados();
-            fecharModalPagamento();
+            renderizarListaPagamentos(pessoaId, mesAno);
             renderizarFaturas();
+            const resultado = calcularDadosDevedorMes(pessoaId, mesAno);
+            prepararNovoPagamento(Math.max(0, resultado.totalDevidoComSaldo - resultado.pago));
         }
     </script>
 <script>
+  const connectionStatus = document.getElementById('connectionStatus');
+  function updateConnectionStatus() {
+    const online = navigator.onLine;
+    connectionStatus.lastElementChild.className = `w-2 h-2 rounded-full ${online ? 'bg-emerald-400' : 'bg-rose-400'}`;
+    connectionStatus.classList.toggle('text-emerald-300', online);
+    connectionStatus.classList.toggle('text-rose-300', !online);
+    connectionStatus.lastChild.textContent = online ? ' Online' : ' Offline';
+  }
+  updateConnectionStatus();
+  window.addEventListener('online', updateConnectionStatus);
+  window.addEventListener('offline', updateConnectionStatus);
+
+  let deferredInstallPrompt = null;
+  const installButton = document.getElementById('installAppButton');
+  window.addEventListener('beforeinstallprompt', (event) => {
+    event.preventDefault();
+    deferredInstallPrompt = event;
+    installButton.classList.remove('hidden');
+  });
+  installButton.addEventListener('click', async () => {
+    if (!deferredInstallPrompt) return;
+    deferredInstallPrompt.prompt();
+    await deferredInstallPrompt.userChoice;
+    deferredInstallPrompt = null;
+    installButton.classList.add('hidden');
+  });
+  window.addEventListener('appinstalled', () => installButton.classList.add('hidden'));
+
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('./sw.js');
+    let applyingUpdate = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (applyingUpdate) window.location.reload();
+    });
+    const updateNotice = document.getElementById('updateNotice');
+    const showUpdateNotice = () => updateNotice.classList.remove('hidden');
+    document.getElementById('applyUpdateButton').addEventListener('click', async () => {
+      const registration = await navigator.serviceWorker.getRegistration();
+      if (!registration?.waiting) return;
+      applyingUpdate = true;
+      registration.waiting.postMessage({ type: 'SKIP_WAITING' });
+    });
+    navigator.serviceWorker.register('./sw.js').then((registration) => {
+      if (registration.waiting && navigator.serviceWorker.controller) showUpdateNotice();
+      registration.addEventListener('updatefound', () => {
+        const installing = registration.installing;
+        installing?.addEventListener('statechange', () => {
+          if (installing.state === 'installed' && navigator.serviceWorker.controller) showUpdateNotice();
+        });
+      });
+      window.addEventListener('online', () => registration.update());
+    }).catch((error) => console.error('Falha ao registrar o service worker.', error));
   }
 </script>
 </body>
